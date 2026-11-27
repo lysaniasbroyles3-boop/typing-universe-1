@@ -1,0 +1,683 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <meta name="description" content="TypeVerse AI - Your personal typing and programming academy.">
+
+    <meta name="theme-color" content="#09091b">
+
+    <title>TYPEVERSE AI | Typing Intelligence</title>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+<!-- STARTUP SCREEN -->
+<div id="startup">
+    <div class="startup-logo">T</div>
+
+    <h1>TYPEVERSE <span>AI</span></h1>
+
+    <p id="startup-status">
+        INITIALIZING TYPING INTELLIGENCE...
+    </p>
+
+    <div class="loading-track">
+        <div id="loading-bar"></div>
+    </div>
+</div>
+
+
+<!-- MAIN APPLICATION -->
+<div class="app" id="app">
+
+    <!-- HEADER -->
+    <header>
+        <div class="brand">
+
+            <div class="brand-icon">T</div>
+
+            <div>
+                <h2>TYPEVERSE <span>AI</span></h2>
+                <small>YOUR PERSONAL TYPING ACADEMY</small>
+            </div>
+
+        </div>
+
+        <div class="system-status">
+            ● SYSTEM ONLINE
+        </div>
+    </header>
+
+
+    <!-- NAVIGATION -->
+    <nav aria-label="Main navigation">
+
+        <button type="button" class="nav-btn active" data-page="dashboard">
+            Dashboard
+        </button>
+
+        <button type="button" class="nav-btn" data-page="practice">
+            AI Practice
+        </button>
+
+        <button type="button" class="nav-btn" data-page="academy">
+            Academy
+        </button>
+
+        <button type="button" class="nav-btn" data-page="diagnostics">
+            Diagnostics
+        </button>
+
+        <button type="button" class="nav-btn" data-page="codelab">
+            Code Lab
+        </button>
+
+        <button type="button" class="nav-btn" data-page="achievements">
+            Achievements
+        </button>
+
+    </nav>
+
+
+    <main>
+
+        <!-- =================================
+             DASHBOARD
+        ================================== -->
+
+        <section class="page active" id="dashboard">
+
+            <div class="welcome">
+
+                <div>
+                    <p class="eyebrow">TYPING INTELLIGENCE CENTER</p>
+
+                    <h1>
+                        Welcome to <span>TypeVerse.</span>
+                    </h1>
+
+                    <p>
+                        Your journey toward becoming a faster typist starts here.
+                    </p>
+                </div>
+
+                <div class="welcome-symbol">⌨</div>
+
+            </div>
+
+
+            <div class="stats-grid">
+
+                <div class="stat-card">
+                    <small>CURRENT WPM</small>
+                    <h2 id="dash-wpm">0</h2>
+                    <span>Words per minute</span>
+                </div>
+
+                <div class="stat-card">
+                    <small>ACCURACY</small>
+                    <h2 id="dash-accuracy">100%</h2>
+                    <span>Typing precision</span>
+                </div>
+
+                <div class="stat-card">
+                    <small>LESSONS COMPLETED</small>
+                    <h2 id="dash-lessons">0</h2>
+                    <span>Out of 1,000</span>
+                </div>
+
+                <div class="stat-card">
+                    <small>TOTAL PRACTICE</small>
+                    <h2 id="dash-time">0m</h2>
+                    <span>Time spent typing</span>
+                </div>
+
+            </div>
+
+
+            <div class="panel">
+
+                <div class="panel-heading">
+
+                    <div>
+                        <p class="eyebrow">YOUR JOURNEY</p>
+                        <h2>Academy Progress</h2>
+                    </div>
+
+                    <span id="progress-label">0 / 1000</span>
+
+                </div>
+
+                <div class="progress-track">
+                    <div id="lesson-progress"></div>
+                </div>
+
+                <p class="muted" id="progress-percent">
+                    0% completed
+                </p>
+
+            </div>
+
+
+            <div class="two-columns">
+
+                <div class="panel">
+
+                    <p class="eyebrow">AI INTELLIGENCE</p>
+
+                    <h2>Your next step</h2>
+
+                    <p class="muted">
+                        Generate a fresh paragraph and see how fast you can type.
+                    </p>
+
+                    <button type="button" class="primary-btn" data-go="practice">
+                        START AI PRACTICE →
+                    </button>
+
+                </div>
+
+
+                <div class="panel">
+
+                    <p class="eyebrow">SYSTEM RECOMMENDATION</p>
+
+                    <h2 id="recommendation">
+                        Start your first lesson
+                    </h2>
+
+                    <p class="muted">
+                        Your academy will recommend lessons as you progress.
+                    </p>
+
+                    <button type="button" class="secondary-btn" data-go="academy">
+                        OPEN ACADEMY
+                    </button>
+
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- =================================
+             AI PRACTICE
+        ================================== -->
+
+        <section class="page" id="practice">
+
+            <div class="page-heading">
+
+                <p class="eyebrow">
+                    INTELLIGENT PARAGRAPH GENERATOR
+                </p>
+
+                <h1>AI <span>Typing Lab</span></h1>
+
+                <p>
+                    Generate a paragraph and begin your typing session.
+                </p>
+
+            </div>
+
+
+            <div class="panel">
+
+                <div class="generator-controls">
+
+                    <label>
+                        Paragraph difficulty
+
+                        <select id="difficulty">
+                            <option value="easy">Beginner</option>
+                            <option value="medium" selected>Intermediate</option>
+                            <option value="hard">Advanced</option>
+                        </select>
+
+                    </label>
+
+
+                    <label>
+                        Paragraph length
+
+                        <select id="length">
+                            <option value="short">Short</option>
+                            <option value="medium" selected>Medium</option>
+                            <option value="long">Long</option>
+                        </select>
+
+                    </label>
+
+
+                    <button type="button" class="primary-btn" id="generate-btn">
+                        ✦ GENERATE PARAGRAPH
+                    </button>
+
+                </div>
+
+
+                <div class="generated-box">
+
+                    <div class="generated-label">
+                        GENERATED PASSAGE
+                    </div>
+
+                    <p id="passage">
+                        Your generated paragraph will appear here.
+                        Click the generate button to begin.
+                    </p>
+
+                </div>
+
+
+                <div class="typing-stats">
+
+                    <div>
+                        <small>WPM</small>
+                        <strong id="live-wpm">0</strong>
+                    </div>
+
+                    <div>
+                        <small>ACCURACY</small>
+                        <strong id="live-accuracy">100%</strong>
+                    </div>
+
+                    <div>
+                        <small>TIME</small>
+                        <strong id="live-time">0s</strong>
+                    </div>
+
+                </div>
+
+
+                <textarea
+                    id="typing-input"
+                    placeholder="Your typing starts here..."
+                    disabled
+                    spellcheck="false"
+                    autocomplete="off"
+                ></textarea>
+
+
+                <div class="practice-footer">
+
+                    <span id="typing-status">
+                        Generate a paragraph to begin.
+                    </span>
+
+                    <button type="button" class="secondary-btn" id="reset-btn">
+                        RESET
+                    </button>
+
+                </div>
+
+
+                <div id="result-box" class="result-box" hidden></div>
+
+            </div>
+
+        </section>
+
+
+        <!-- =================================
+             ACADEMY
+        ================================== -->
+
+        <section class="page" id="academy">
+
+            <div class="page-heading">
+
+                <p class="eyebrow">
+                    1,000 LEVEL LEARNING SYSTEM
+                </p>
+
+                <h1>Typing <span>Academy</span></h1>
+
+                <p>
+                    Build your skills one lesson at a time.
+                </p>
+
+            </div>
+
+
+            <div class="panel">
+
+                <div class="academy-top">
+
+                    <h2>Your Curriculum</h2>
+
+                    <span id="academy-count">
+                        0 / 1000 completed
+                    </span>
+
+                </div>
+
+
+                <div class="progress-track">
+                    <div id="academy-progress"></div>
+                </div>
+
+
+                <div class="lesson-grid" id="lesson-grid"></div>
+
+            </div>
+
+
+            <div class="panel" id="lesson-work">
+
+                <p class="eyebrow">CURRENT LESSON</p>
+
+                <h2 id="lesson-title">
+                    Lesson 1
+                </h2>
+
+                <p id="lesson-description" class="muted">
+                    Start learning to type.
+                </p>
+
+
+                <div class="generated-box">
+                    <p id="lesson-passage"></p>
+                </div>
+
+
+                <textarea
+                    id="lesson-input"
+                    placeholder="Type the lesson passage here..."
+                    spellcheck="false"
+                    autocomplete="off"
+                ></textarea>
+
+
+                <div class="practice-footer">
+
+                    <span id="lesson-status">
+                        Complete the passage to finish.
+                    </span>
+
+                    <button type="button" class="primary-btn" id="lesson-submit">
+                        CHECK LESSON
+                    </button>
+
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- =================================
+             DIAGNOSTICS
+        ================================== -->
+
+        <section class="page" id="diagnostics">
+
+            <div class="page-heading">
+
+                <p class="eyebrow">
+                    PERFORMANCE ANALYSIS
+                </p>
+
+                <h1>Typing <span>Diagnostics</span></h1>
+
+                <p>
+                    Your personal typing performance report.
+                </p>
+
+            </div>
+
+
+            <div class="stats-grid">
+
+                <div class="stat-card">
+                    <small>AVERAGE WPM</small>
+                    <h2 id="diag-wpm">0</h2>
+                    <span>Across completed tests</span>
+                </div>
+
+                <div class="stat-card">
+                    <small>BEST WPM</small>
+                    <h2 id="diag-best">0</h2>
+                    <span>Personal record</span>
+                </div>
+
+                <div class="stat-card">
+                    <small>TOTAL TIME</small>
+                    <h2 id="diag-time">0m</h2>
+                    <span>Typing time accumulated</span>
+                </div>
+
+                <div class="stat-card">
+                    <small>SESSIONS</small>
+                    <h2 id="diag-sessions">0</h2>
+                    <span>Completed tests</span>
+                </div>
+
+            </div>
+
+
+            <div class="panel">
+
+                <p class="eyebrow">YOUR TYPING PROFILE</p>
+
+                <h2 id="profile-title">
+                    Waiting for your first test
+                </h2>
+
+                <p class="muted" id="profile-description">
+                    Complete a typing session to receive your first diagnostic.
+                </p>
+
+
+                <div class="diagnostic-row">
+                    <span>Average typing speed</span>
+                    <strong id="profile-speed">Not available</strong>
+                </div>
+
+                <div class="diagnostic-row">
+                    <span>Typing accuracy</span>
+                    <strong id="profile-accuracy">Not available</strong>
+                </div>
+
+                <div class="diagnostic-row">
+                    <span>Total typing experience</span>
+                    <strong id="profile-experience">0 minutes</strong>
+                </div>
+
+
+                <button type="button" class="secondary-btn" id="refresh-diagnostics">
+                    REFRESH REPORT
+                </button>
+
+            </div>
+
+        </section>
+
+
+        <!-- =================================
+             PYTHON CODE LAB
+        ================================== -->
+
+        <section class="page" id="codelab">
+
+            <div class="page-heading">
+
+                <p class="eyebrow">
+                    PROGRAMMING INTELLIGENCE CENTER
+                </p>
+
+                <h1>Python <span>Code Lab</span></h1>
+
+                <p>
+                    Write Python, experiment, and learn programming.
+                </p>
+
+            </div>
+
+
+            <div class="two-columns">
+
+                <!-- PYTHON EDITOR -->
+
+                <div class="panel">
+
+                    <p class="eyebrow">PYTHON PLAYGROUND</p>
+
+                    <h2>Code Editor</h2>
+
+
+                    <textarea
+                        id="python-code"
+                        spellcheck="false"
+                        autocomplete="off"
+                        placeholder="Write your Python code here..."
+                    >print("Welcome to TypeVerse Code Lab!")
+
+name = "Programmer"
+print("Hello,", name)
+
+for number in range(1, 6):
+    print("Learning Python:", number)</textarea>
+
+
+                    <button type="button" class="primary-btn" id="run-python">
+                        ▶ RUN PYTHON
+                    </button>
+
+                    <button type="button" class="secondary-btn" id="clear-python">
+                        CLEAR OUTPUT
+                    </button>
+
+
+                    <p id="python-status" class="muted">
+                        Python runtime loading...
+                    </p>
+
+
+                    <div class="terminal">
+
+                        <div class="terminal-header">
+                            ● PYTHON OUTPUT
+                        </div>
+
+                        <pre id="python-output">Initializing Python...</pre>
+
+                    </div>
+
+                </div>
+
+
+                <!-- PYTHON LESSONS -->
+
+                <div class="panel">
+
+                    <p class="eyebrow">LEARNING CENTER</p>
+
+                    <h2>Python Lessons</h2>
+
+                    <p class="muted">
+                        Learn programming step by step.
+                    </p>
+
+
+                    <div id="python-lesson-list"></div>
+
+                </div>
+
+            </div>
+
+
+            <!-- CURRENT PYTHON LESSON -->
+
+            <div class="panel">
+
+                <p class="eyebrow">CURRENT CODING LESSON</p>
+
+                <h2 id="python-lesson-title">
+                    Lesson 1: Introduction
+                </h2>
+
+                <p id="python-lesson-description" class="muted">
+                    Learn your first Python command.
+                </p>
+
+
+                <div class="generated-box">
+
+                    <p id="python-lesson-example">
+                        print("Hello World!")
+                    </p>
+
+                </div>
+
+
+                <button type="button" class="secondary-btn" id="load-python-example">
+                    LOAD EXAMPLE INTO EDITOR
+                </button>
+
+                <button type="button" class="primary-btn" id="complete-python-lesson">
+                    COMPLETE LESSON
+                </button>
+
+
+                <p id="python-lesson-status" class="muted"></p>
+
+            </div>
+
+        </section>
+
+
+        <!-- =================================
+             ACHIEVEMENTS
+        ================================== -->
+
+        <section class="page" id="achievements">
+
+            <div class="page-heading">
+
+                <p class="eyebrow">
+                    YOUR ACCOMPLISHMENTS
+                </p>
+
+                <h1>Typing <span>Achievements</span></h1>
+
+                <p>
+                    Discover milestones as you develop your skills.
+                </p>
+
+            </div>
+
+
+            <div class="achievement-grid" id="achievement-grid"></div>
+
+        </section>
+
+    </main>
+
+
+    <!-- FOOTER -->
+
+    <footer>
+
+        TYPEVERSE AI
+        <span>•</span>
+        TYPING INTELLIGENCE SYSTEM
+        <span>•</span>
+        VERSION 1.0
+
+    </footer>
+
+</div>
+
+
+<!-- MAIN JAVASCRIPT -->
+<script src="script.js"></script>
+
+</body>
+</html>
