@@ -1,669 +1,199 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#090b18">
-  <meta name="description" content="TypeVers AI — typing practice, coding lessons, achievements, and learning.">
-  <title>TypeVers AI | Learn. Type. Create.</title>
+  <meta name="theme-color" content="#090d1b">
+  <title>TypeVers AI | Typing Universe</title>
   <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js"></script>
 </head>
-
 <body>
-
-  <!-- STARTUP SCREEN -->
-  <div id="startup" class="startup">
-    <div class="startup-content">
-      <div class="startup-logo">T<span>V</span></div>
-      <h1>TYPEVERS <span>AI</span></h1>
-      <p>LEARN. TYPE. CREATE.</p>
-
-      <div class="loading-track">
-        <div id="loading-bar" class="loading-bar"></div>
-      </div>
-
-      <p id="startup-status" class="startup-status">
-        INITIALIZING SYSTEM...
-      </p>
-    </div>
+  <div class="loader" id="loader">
+    <div class="loader-logo">T</div>
+    <h1>TYPEVERS <span>AI</span></h1>
+    <p>ENTER YOUR TYPING UNIVERSE</p>
+    <div class="loader-track"><div></div></div>
   </div>
 
-  <!-- APPLICATION -->
-  <div id="app" class="app">
-
-    <!-- SIDEBAR -->
+  <div class="app hidden" id="app">
     <aside class="sidebar">
       <div class="brand">
-        <div class="brand-icon">T<span>V</span></div>
-        <div>
-          <h2>TYPEVERS <span>AI</span></h2>
-          <small>YOUR LEARNING UNIVERSE</small>
-        </div>
+        <div class="brand-logo">T</div>
+        <div><strong>TYPEVERS</strong><small>AI TYPING UNIVERSE</small></div>
       </div>
 
-      <div class="sidebar-status">
-        <span class="status-dot"></span>
-        SYSTEM ONLINE
-      </div>
-
-      <div class="nav-label">WORKSPACE</div>
-
-      <nav class="navigation">
-        <button class="nav-btn active" data-page="dashboard">
-          <span>▦</span> Dashboard
-        </button>
-        <button class="nav-btn" data-page="typing">
-          <span>⌨</span> Typing Lab
-        </button>
-        <button class="nav-btn" data-page="academy">
-          <span>▤</span> Typing Academy
-        </button>
-        <button class="nav-btn" data-page="achievements">
-          <span>🏆</span> Achievements
-        </button>
-        <button class="nav-btn" data-page="python">
-          <span>⌘</span> Python Studio
-        </button>
-        <button class="nav-btn" data-page="diagnostics">
-          <span>◈</span> Diagnostics
-        </button>
-      </nav>
+      <div class="side-label">WORKSPACE</div>
+      <button class="nav-btn active" data-page="dashboard"><span>◈</span> Dashboard</button>
+      <button class="nav-btn" data-page="typing"><span>⌨</span> Typing Arena</button>
+      <button class="nav-btn" data-page="python"><span>⌘</span> Python Lab</button>
+      <button class="nav-btn" data-page="academy"><span>▤</span> Academy</button>
+      <button class="nav-btn" data-page="achievements"><span>✧</span> Achievements</button>
+      <button class="nav-btn" data-page="profile"><span>◎</span> Player Profile</button>
 
       <div class="sidebar-bottom">
-        <div class="level-card">
-          <div class="level-heading">
-            <span>PLAYER LEVEL</span>
-            <strong id="sidebar-level">LEVEL 1</strong>
-          </div>
-          <div class="progress-track">
-            <div id="sidebar-progress" class="progress-fill"></div>
-          </div>
-          <small id="sidebar-lessons">0 / 1000 lessons</small>
-        </div>
-
-        <button class="nav-btn profile-nav" data-go="dashboard">
-          <span>👤</span> My Profile
-        </button>
-
-        <div class="sidebar-footer">
-          TYPEVERS AI <span>VERSION 1.0</span>
-        </div>
+        <div class="online-dot"></div>
+        <div><strong>SYSTEM ONLINE</strong><small>Your progress is saved locally</small></div>
       </div>
     </aside>
 
-    <!-- MAIN CONTENT -->
-    <main class="main-content">
-
-      <!-- TOP BAR -->
+    <main class="main">
       <header class="topbar">
         <div>
-          <div class="topbar-eyebrow">YOUR PERSONAL LEARNING SPACE</div>
-          <h1>Welcome to TypeVers AI</h1>
+          <div class="eyebrow">YOUR PERSONAL TYPING UNIVERSE</div>
+          <h2 id="page-title">Dashboard</h2>
         </div>
-
-        <div class="topbar-right">
-          <span class="online-indicator">
-            <span class="status-dot"></span> ONLINE
-          </span>
-          <div class="top-avatar">TV</div>
+        <div class="top-user">
+          <div class="avatar-small" id="top-avatar">🚀</div>
+          <div><strong id="top-username">Player</strong><small id="top-level">Level 1</small></div>
         </div>
       </header>
 
-      <!-- DASHBOARD -->
-      <section id="dashboard" class="page active">
-        <div class="hero-panel">
-          <div class="hero-content">
-            <span class="eyebrow">WELCOME TO YOUR UNIVERSE</span>
-            <h2>Improve your skills.<br><span>Unlock your potential.</span></h2>
-            <p>
-              Practice typing, learn Python, complete challenges,
-              and build your own learning journey.
-            </p>
-            <button class="primary-btn" data-go="typing">
-              START TYPING <span>→</span>
-            </button>
-          </div>
-          <div class="hero-art">
-            <div class="orbit orbit-one"></div>
-            <div class="orbit orbit-two"></div>
-            <div class="hero-symbol">TV</div>
-            <div class="floating-chip chip-one">⌨ TYPING</div>
-            <div class="floating-chip chip-two">✦ LEARNING</div>
-          </div>
-        </div>
-
-        <div class="section-heading">
+      <section class="page active" id="page-dashboard">
+        <div class="hero">
           <div>
-            <span class="eyebrow">YOUR PERFORMANCE</span>
-            <h2>Dashboard Overview</h2>
+            <div class="eyebrow">WELCOME TO TYPEVERS AI</div>
+            <h1>Practice. Improve.<br><span>Reach your next level.</span></h1>
+            <p>Your typing journey starts here. Build speed, accuracy, and coding skills.</p>
+            <button class="primary-btn" data-go="typing">START TYPING <span>→</span></button>
           </div>
-          <span class="section-tag">LIVE STATISTICS</span>
+          <div class="hero-art">⌨️<div class="orbit orbit-one"></div><div class="orbit orbit-two"></div></div>
         </div>
 
         <div class="stats-grid">
-          <article class="stat-card">
-            <div class="stat-icon purple">⌨</div>
-            <span>AVERAGE SPEED</span>
-            <strong id="dash-wpm">0</strong>
-            <small>Words per minute</small>
-          </article>
-
-          <article class="stat-card">
-            <div class="stat-icon blue">⚡</div>
-            <span>BEST SPEED</span>
-            <strong id="dash-best">0</strong>
-            <small>Personal record</small>
-          </article>
-
-          <article class="stat-card">
-            <div class="stat-icon green">◎</div>
-            <span>ACCURACY</span>
-            <strong id="dash-accuracy">0%</strong>
-            <small>Average accuracy</small>
-          </article>
-
-          <article class="stat-card">
-            <div class="stat-icon gold">🏆</div>
-            <span>ACHIEVEMENTS</span>
-            <strong id="dash-achievements">0</strong>
-            <small>Unlocked awards</small>
-          </article>
+          <article class="stat-card"><span>⚡</span><small>BEST WPM</small><strong id="dash-wpm">0</strong><em>Words per minute</em></article>
+          <article class="stat-card"><span>🎯</span><small>AVERAGE ACCURACY</small><strong id="dash-accuracy">100%</strong><em>Typing precision</em></article>
+          <article class="stat-card"><span>🏆</span><small>ACHIEVEMENTS</small><strong id="dash-achievements">0</strong><em>Unlocked rewards</em></article>
+          <article class="stat-card"><span>✨</span><small>TOTAL XP</small><strong id="dash-xp">0</strong><em>Experience points</em></article>
         </div>
 
-        <div class="section-heading">
-          <div>
-            <span class="eyebrow">YOUR ACTIVITY</span>
-            <h2>Learning Progress</h2>
-          </div>
-        </div>
-
-        <div class="stats-grid secondary-stats">
-          <article class="stat-card">
-            <span>COMPLETED LESSONS</span>
-            <strong id="dash-lessons">0</strong>
-            <small>Out of 1,000 lessons</small>
+        <div class="content-grid">
+          <article class="panel">
+            <div class="panel-heading"><div><h3>Recent Activity</h3><p>Your latest typing sessions</p></div></div>
+            <div id="recent-activity" class="activity-list"><p class="muted">No typing sessions yet. Start your first test!</p></div>
           </article>
-
-          <article class="stat-card">
-            <span>TOTAL PRACTICE TIME</span>
-            <strong id="dash-time">0 min</strong>
-            <small>Time spent learning</small>
+          <article class="panel">
+            <div class="panel-heading"><div><h3>Player Progress</h3><p>Your journey to the next level</p></div></div>
+            <div class="level-row"><div class="level-badge" id="dash-level-badge">1</div><div><strong id="dash-level">Level 1</strong><small id="dash-xp-label">0 XP earned</small></div></div>
+            <div class="progress-track"><div id="level-progress"></div></div>
+            <small class="muted" id="next-level-text">100 XP to next level</small>
+            <button class="secondary-btn full-btn" data-go="achievements">VIEW ACHIEVEMENTS</button>
           </article>
-
-          <article class="stat-card">
-            <span>TYPING SESSIONS</span>
-            <strong id="dash-sessions">0</strong>
-            <small>Completed sessions</small>
-          </article>
-
-          <article class="stat-card">
-            <span>CHARACTERS TYPED</span>
-            <strong id="dash-characters">0</strong>
-            <small>Total characters</small>
-          </article>
-        </div>
-
-        <!-- PLAYER PROFILE -->
-        <div class="section-heading">
-          <div>
-            <span class="eyebrow">YOUR IDENTITY</span>
-            <h2>Player Profile</h2>
-          </div>
-        </div>
-
-        <section class="profile-panel">
-          <div class="profile-heading">
-            <div>
-              <h2>Customize Your Character</h2>
-              <p>Build your own TypeVers identity.</p>
-            </div>
-            <span class="section-tag">PLAYER</span>
-          </div>
-
-          <div class="profile-content">
-            <div class="avatar-preview">
-              <div id="avatar-character" class="avatar-character">
-                <div id="avatar-accessory" class="avatar-accessory"></div>
-                <div id="avatar-hair" class="avatar-hair">●</div>
-                <div class="avatar-face">😊</div>
-                <div id="avatar-body" class="avatar-body"></div>
-              </div>
-              <span>YOUR AVATAR</span>
-            </div>
-
-            <div class="profile-settings">
-              <label for="profile-username">Player Username</label>
-              <input id="profile-username" type="text"
-                maxlength="20" placeholder="Choose a nickname">
-
-              <label for="profile-outfit">Outfit</label>
-              <select id="profile-outfit">
-                <option value="purple">Purple Hoodie</option>
-                <option value="blue">Blue Jacket</option>
-                <option value="green">Green Sweater</option>
-                <option value="red">Red Hoodie</option>
-                <option value="black">Black Outfit</option>
-                <option value="gold">Golden Outfit</option>
-              </select>
-
-              <label for="profile-hair">Hair Style</label>
-              <select id="profile-hair">
-                <option value="dark">Dark Hair</option>
-                <option value="brown">Brown Hair</option>
-                <option value="blonde">Blonde Hair</option>
-                <option value="red">Red Hair</option>
-                <option value="none">No Hair</option>
-              </select>
-
-              <label for="profile-accessory">Accessory</label>
-              <select id="profile-accessory">
-                <option value="none">None</option>
-                <option value="glasses">Glasses</option>
-                <option value="crown">Crown</option>
-                <option value="cap">Cap</option>
-                <option value="star">Star</option>
-              </select>
-
-              <button id="save-profile" class="primary-btn">
-                SAVE PROFILE
-              </button>
-              <p id="profile-message" class="feedback-message">
-                Create your player identity!
-              </p>
-            </div>
-          </div>
-
-          <div class="profile-footer">
-            <span>YOUR TYPEVERS IDENTITY</span>
-            <strong id="profile-display-name">New Player</strong>
-            <span id="player-level">LEVEL 1</span>
-            <span id="player-xp">0 XP</span>
-          </div>
-        </section>
-
-        <div class="quick-actions">
-          <button class="quick-card" data-go="typing">
-            <span>⌨</span>
-            <strong>Typing Lab</strong>
-            <small>Improve your speed</small>
-          </button>
-          <button class="quick-card" data-go="academy">
-            <span>📚</span>
-            <strong>Typing Academy</strong>
-            <small>Explore 1,000 lessons</small>
-          </button>
-          <button class="quick-card" data-go="python">
-            <span>🐍</span>
-            <strong>Python Studio</strong>
-            <small>Learn to code</small>
-          </button>
         </div>
       </section>
 
-      <!-- TYPING LAB -->
-      <section id="typing" class="page">
-        <div class="page-heading">
-          <span class="eyebrow">BUILD YOUR KEYBOARD SKILLS</span>
-          <h2>Typing Lab</h2>
-          <p>Practice your speed, accuracy, and consistency.</p>
+      <section class="page" id="page-typing">
+        <div class="section-intro">
+          <div><div class="eyebrow">THE TYPING ARENA</div><h1>Test your <span>typing skills.</span></h1><p>Choose your settings and begin a new challenge.</p></div>
+          <div class="arena-chip">⚡ LIVE PRACTICE</div>
         </div>
 
-        <div class="typing-settings panel">
-          <div class="field">
-            <label for="difficulty">Difficulty</label>
-            <select id="difficulty">
-              <option value="easy">Beginner</option>
-              <option value="medium">Intermediate</option>
-              <option value="hard">Advanced</option>
-            </select>
+        <div class="panel settings-panel">
+          <div class="setting"><label for="difficulty">DIFFICULTY</label>
+            <select id="difficulty"><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select>
           </div>
-
-          <div class="field">
-            <label for="time-limit">Time Limit</label>
-            <select id="time-limit">
-              <option value="30">30 Seconds</option>
-              <option value="60" selected>60 Seconds</option>
-              <option value="120">2 Minutes</option>
-              <option value="0">Free Practice</option>
-            </select>
+          <div class="setting"><label for="time-limit">TIME LIMIT</label>
+            <select id="time-limit"><option value="30">30 seconds</option><option value="60" selected>60 seconds</option><option value="120">2 minutes</option></select>
           </div>
-
-          <button id="generate-btn" class="primary-btn">
-            GENERATE PARAGRAPH
-          </button>
+          <div class="setting"><label for="topic">PARAGRAPH TOPIC</label>
+            <select id="topic"><option>technology</option><option>space exploration</option><option>nature</option><option>science</option><option>creativity</option><option>history</option><option>video games</option></select>
+          </div>
+          <div class="setting"><label for="paragraph-length">LENGTH</label>
+            <select id="paragraph-length"><option value="60">Short</option><option value="100" selected>Medium</option><option value="150">Long</option></select>
+          </div>
         </div>
 
         <div class="typing-stats">
-          <div class="typing-stat">
-            <span>WPM</span>
-            <strong id="live-wpm">0</strong>
-          </div>
-          <div class="typing-stat">
-            <span>ACCURACY</span>
-            <strong id="live-accuracy">100%</strong>
-          </div>
-          <div class="typing-stat">
-            <span>TIME</span>
-            <strong id="live-time">60</strong>
-          </div>
+          <div><small>WPM</small><strong id="live-wpm">0</strong></div>
+          <div><small>ACCURACY</small><strong id="live-accuracy">100%</strong></div>
+          <div><small>TIME LEFT</small><strong id="live-time">60</strong></div>
+          <div><small>CHARACTERS</small><strong id="live-characters">0</strong></div>
         </div>
 
-        <div class="typing-panel panel">
-          <div class="panel-heading">
-            <div>
-              <h3>Your Paragraph</h3>
-              <p>Type the text below as accurately as possible.</p>
-            </div>
-            <span class="live-tag">● LIVE TEST</span>
-          </div>
-
-          <div id="passage" class="passage">
-            Your paragraph will appear here.
-          </div>
-
-          <label for="typing-input" class="input-label">
-            START TYPING HERE
-          </label>
-          <textarea id="typing-input"
-            placeholder="Click here and begin typing..."
-            spellcheck="false" autocomplete="off"></textarea>
-
+        <div class="panel typing-panel">
+          <div class="typing-top"><div><span class="live-dot"></span> TYPING CHALLENGE</div><span id="typing-status">READY</span></div>
+          <div id="passage" class="passage">Your typing paragraph will appear here.</div>
+          <textarea id="typing-input" placeholder="Start typing the paragraph here..." spellcheck="false"></textarea>
           <div class="typing-actions">
-            <button id="reset-btn" class="secondary-btn">
-              RESET / NEW PARAGRAPH
-            </button>
-            <button id="finish-btn" class="primary-btn">
-              FINISH TEST
-            </button>
+            <button class="primary-btn" id="generate-btn">✦ GENERATE WITH AI</button>
+            <button class="secondary-btn" id="reset-btn">↻ NEW PRACTICE</button>
           </div>
-
-          <p id="practice-message" class="feedback-message">
-            Your new paragraph is ready.
-          </p>
+          <p id="practice-message" class="message">Choose your settings and generate a paragraph.</p>
         </div>
 
-        <div id="result-panel" class="result-panel panel hidden">
-          <span class="eyebrow">SESSION COMPLETE</span>
-          <h2>Your Results</h2>
+        <div class="panel result-panel hidden" id="result-panel">
+          <div class="eyebrow">CHALLENGE COMPLETE</div>
+          <h2>Your results are in!</h2>
           <div class="result-grid">
-            <div>
-              <span>WPM</span>
-              <strong id="result-wpm">0</strong>
-            </div>
-            <div>
-              <span>ACCURACY</span>
-              <strong id="result-accuracy">0%</strong>
-            </div>
-            <div>
-              <span>CHARACTERS</span>
-              <strong id="result-characters">0</strong>
-            </div>
+            <div><small>WPM</small><strong id="result-wpm">0</strong></div>
+            <div><small>ACCURACY</small><strong id="result-accuracy">0%</strong></div>
+            <div><small>XP EARNED</small><strong id="result-xp">0</strong></div>
           </div>
-          <button class="primary-btn" data-go="dashboard">
-            VIEW DASHBOARD
-          </button>
+          <button class="primary-btn" id="try-again-btn">TRY AGAIN</button>
         </div>
       </section>
 
-      <!-- TYPING ACADEMY -->
-      <section id="academy" class="page">
-        <div class="page-heading">
-          <span class="eyebrow">YOUR TRAINING JOURNEY</span>
-          <h2>Typing Academy</h2>
-          <p>Build your skills one lesson at a time.</p>
-        </div>
+      <section class="page" id="page-python">
+        <div class="section-intro"><div><div class="eyebrow">CODE AND CREATE</div><h1>Python <span>Lab.</span></h1><p>Learn Python and experiment with code right in your browser.</p></div><div class="arena-chip">⌘ PYTHON PLAYGROUND</div></div>
+        <div class="content-grid python-grid">
+          <article class="panel editor-panel">
+            <div class="editor-header"><span>● main.py</span><span id="python-status">PYTHON STARTING...</span></div>
+            <textarea id="python-code" class="code-editor" spellcheck="false">print("Hello, TypeVers!")
 
-        <div class="academy-progress-panel panel">
-          <div class="progress-heading">
-            <div>
-              <h3>Academy Progress</h3>
-              <p id="academy-progress">0 / 1000 completed</p>
-            </div>
-            <strong id="academy-percent">0%</strong>
-          </div>
-          <div class="progress-track large">
-            <div id="academy-bar" class="progress-fill"></div>
-          </div>
-        </div>
+name = "Explorer"
+print("Welcome,", name)
 
-        <div class="academy-controls">
-          <input id="lesson-search" type="search"
-            placeholder="Search lessons...">
-
-          <select id="lesson-filter">
-            <option value="all">All Lessons</option>
-            <option value="completed">Completed</option>
-            <option value="available">Not Completed</option>
-          </select>
-        </div>
-
-        <div id="lesson-grid" class="lesson-grid"></div>
-
-        <div class="pagination">
-          <button id="lesson-prev" class="secondary-btn">← Previous</button>
-          <span id="lesson-page">Page 1 of 10</span>
-          <button id="lesson-next" class="secondary-btn">Next →</button>
-        </div>
-
-        <div id="lesson-work" class="lesson-work panel hidden">
-          <div class="panel-heading">
-            <div>
-              <span class="eyebrow">ACADEMY CHALLENGE</span>
-              <h2 id="lesson-title">Lesson</h2>
-              <p id="lesson-instructions">Type the passage below.</p>
-            </div>
-            <button id="close-lesson" class="icon-btn" aria-label="Close lesson">
-              ✕
-            </button>
-          </div>
-
-          <div id="lesson-passage" class="lesson-passage">
-            Your lesson passage will appear here.
-          </div>
-
-          <label for="lesson-input" class="input-label">
-            YOUR ANSWER
-          </label>
-          <textarea id="lesson-input"
-            placeholder="Type the passage here..."
-            spellcheck="false"></textarea>
-
-          <div class="lesson-actions">
-            <button id="lesson-check" class="primary-btn">
-              CHECK LESSON
-            </button>
-          </div>
-
-          <p id="lesson-feedback" class="feedback-message"></p>
+for number in range(1, 6):
+    print("Level", number)</textarea>
+            <button class="primary-btn" id="run-python">▶ RUN CODE</button>
+            <div class="output-label">OUTPUT</div>
+            <pre id="python-output">Your program output will appear here.</pre>
+          </article>
+          <article class="panel">
+            <h3>Python Starter Lessons</h3>
+            <p class="muted">Learn the building blocks of Python.</p>
+            <div id="python-lessons" class="lesson-list"></div>
+          </article>
         </div>
       </section>
 
-      <!-- ACHIEVEMENTS -->
-      <section id="achievements" class="page">
-        <div class="page-heading">
-          <span class="eyebrow">RECOGNITION AND REWARDS</span>
-          <h2>Achievements</h2>
-          <p>Earn rewards as you improve your skills.</p>
+      <section class="page" id="page-academy">
+        <div class="section-intro"><div><div class="eyebrow">YOUR LEARNING JOURNEY</div><h1>Typing <span>Academy.</span></h1><p>Explore 1,000 lessons and build your typing skills one step at a time.</p></div><div class="arena-chip">📚 1,000 LESSONS</div></div>
+        <div class="panel">
+          <div class="academy-toolbar"><input id="lesson-search" placeholder="Search lessons..."><span id="lesson-count">1,000 lessons</span></div>
+          <div id="academy-list" class="academy-grid"></div>
+          <div class="pagination"><button class="secondary-btn" id="lesson-prev">← PREVIOUS</button><span id="lesson-page">Page 1 of 10</span><button class="secondary-btn" id="lesson-next">NEXT →</button></div>
         </div>
-
-        <div class="achievement-summary stats-grid">
-          <article class="stat-card">
-            <span>UNLOCKED</span>
-            <strong id="achievement-count">0</strong>
-            <small>Achievements earned</small>
-          </article>
-          <article class="stat-card">
-            <span>LESSONS</span>
-            <strong id="achievement-lessons">0</strong>
-            <small>Lessons completed</small>
-          </article>
-          <article class="stat-card">
-            <span>BEST WPM</span>
-            <strong id="achievement-speed">0</strong>
-            <small>Personal best</small>
-          </article>
-          <article class="stat-card">
-            <span>SESSIONS</span>
-            <strong id="achievement-sessions">0</strong>
-            <small>Typing sessions</small>
-          </article>
-        </div>
-
-        <div class="section-heading">
-          <div>
-            <span class="eyebrow">YOUR COLLECTION</span>
-            <h2>Achievement Collection</h2>
-          </div>
-          <span class="section-tag">1,000 TOTAL</span>
-        </div>
-
-        <div id="achievement-grid" class="achievement-grid"></div>
       </section>
 
-      <!-- PYTHON STUDIO -->
-      <section id="python" class="page">
-        <div class="page-heading">
-          <span class="eyebrow">LEARN PROGRAMMING</span>
-          <h2>Python Studio</h2>
-          <p>Learn Python and experiment with your own code.</p>
+      <section class="page" id="page-achievements">
+        <div class="section-intro"><div><div class="eyebrow">REWARDS AND MILESTONES</div><h1>Your <span>Achievements.</span></h1><p>Complete challenges, collect XP, and unlock rewards.</p></div><div class="arena-chip">🏆 1,000 REWARDS</div></div>
+        <div class="stats-grid">
+          <article class="stat-card"><span>🏆</span><small>UNLOCKED</small><strong id="achievement-total">0</strong><em>Achievements earned</em></article>
+          <article class="stat-card"><span>✨</span><small>TOTAL XP</small><strong id="achievement-xp">0</strong><em>Experience points</em></article>
         </div>
+        <div class="panel"><div class="academy-toolbar"><input id="achievement-search" placeholder="Search achievements..."><span id="achievement-count">0 unlocked</span></div><div id="achievement-list" class="achievement-grid"></div></div>
+      </section>
 
-        <div class="python-layout">
-          <aside class="python-lessons-panel panel">
-            <div class="panel-heading">
-              <div>
-                <h3>Python Lessons</h3>
-                <p>Start learning step by step.</p>
-              </div>
+      <section class="page" id="page-profile">
+        <div class="section-intro"><div><div class="eyebrow">YOUR PLAYER IDENTITY</div><h1>Player <span>Profile.</span></h1><p>Make your TypeVers profile your own.</p></div></div>
+        <div class="panel profile-panel">
+          <div class="profile-avatar" id="profile-avatar">🚀</div>
+          <h2 id="profile-heading">Player</h2>
+          <p class="muted" id="profile-level">Level 1 Explorer</p>
+          <div class="profile-form">
+            <label for="username">PLAYER NAME</label><input id="username" maxlength="20" placeholder="Enter your player name">
+            <label>CHOOSE YOUR AVATAR</label>
+            <div class="avatar-options" id="avatar-options">
+              <button data-avatar="🚀">🚀</button><button data-avatar="🤖">🤖</button><button data-avatar="🦊">🦊</button><button data-avatar="🐼">🐼</button><button data-avatar="🐉">🐉</button><button data-avatar="⭐">⭐</button><button data-avatar="👾">👾</button><button data-avatar="🧠">🧠</button>
             </div>
-            <div id="python-lesson-list" class="python-lesson-list"></div>
-          </aside>
-
-          <div class="python-main">
-            <div id="python-current" class="python-current panel hidden">
-              <span class="eyebrow">YOUR SELECTED LESSON</span>
-              <h3 id="python-lesson-title">Choose a lesson</h3>
-              <p id="python-lesson-description"></p>
-              <pre id="python-lesson-example" class="code-example"></pre>
-              <div class="python-lesson-actions">
-                <button id="load-python-lesson" class="secondary-btn">
-                  LOAD INTO EDITOR
-                </button>
-                <button id="complete-python-lesson" class="primary-btn">
-                  COMPLETE LESSON
-                </button>
-              </div>
-            </div>
-
-            <div class="python-editor panel">
-              <div class="editor-header">
-                <div>
-                  <span class="editor-dot"></span>
-                  <strong>PYTHON EDITOR</strong>
-                </div>
-                <span id="python-status" class="editor-status">
-                  READY
-                </span>
-              </div>
-
-              <div class="editor-file">main.py</div>
-
-              <textarea id="python-code"
-                class="python-code"
-                spellcheck="false"
-                autocomplete="off"
-                placeholder="# Write your Python code here
-print('Hello, TypeVers AI!')"></textarea>
-
-              <div class="editor-actions">
-                <button id="clear-python" class="secondary-btn">
-                  CLEAR
-                </button>
-                <button id="run-python" class="primary-btn">
-                  ▶ RUN CODE
-                </button>
-              </div>
-
-              <div class="output-heading">
-                <span>TERMINAL OUTPUT</span>
-                <span>PYTHON</span>
-              </div>
-
-              <pre id="python-output" class="python-output">Your program output will appear here.</pre>
-
-              <p class="python-note">
-                Python runs in your browser using Pyodide. The first run
-                needs an internet connection to load the Python runtime.
-              </p>
-            </div>
+            <button class="primary-btn" id="save-profile">SAVE PROFILE</button>
+            <p class="message" id="profile-message"></p>
           </div>
         </div>
       </section>
 
-      <!-- DIAGNOSTICS -->
-      <section id="diagnostics" class="page">
-        <div class="page-heading">
-          <span class="eyebrow">YOUR PERFORMANCE REPORT</span>
-          <h2>Learning Diagnostics</h2>
-          <p>Review your typing and learning statistics.</p>
-        </div>
-
-        <div class="diagnostics-grid">
-          <article class="diagnostic-card">
-            <span>AVERAGE SPEED</span>
-            <strong id="diag-average">0 WPM</strong>
-          </article>
-          <article class="diagnostic-card">
-            <span>BEST SPEED</span>
-            <strong id="diag-best">0 WPM</strong>
-          </article>
-          <article class="diagnostic-card">
-            <span>AVERAGE ACCURACY</span>
-            <strong id="diag-accuracy">0%</strong>
-          </article>
-          <article class="diagnostic-card">
-            <span>PRACTICE TIME</span>
-            <strong id="diag-time">0 min</strong>
-          </article>
-          <article class="diagnostic-card">
-            <span>TYPING SESSIONS</span>
-            <strong id="diag-sessions">0</strong>
-          </article>
-          <article class="diagnostic-card">
-            <span>CHARACTERS TYPED</span>
-            <strong id="diag-characters">0</strong>
-          </article>
-          <article class="diagnostic-card">
-            <span>LESSONS COMPLETED</span>
-            <strong id="diag-lessons">0</strong>
-          </article>
-          <article class="diagnostic-card">
-            <span>PLAYER LEVEL</span>
-            <strong id="diag-level">1</strong>
-          </article>
-          <article class="diagnostic-card">
-            <span>EXPERIENCE</span>
-            <strong id="diag-experience">Beginner</strong>
-          </article>
-        </div>
-
-        <div class="panel diagnostics-note">
-          <span class="eyebrow">ABOUT YOUR REPORT</span>
-          <h3>Your progress is saved locally.</h3>
-          <p>
-            These statistics are calculated from your activity on this
-            browser. Clearing your browser storage may erase saved progress.
-          </p>
-        </div>
-      </section>
-
-      <footer class="main-footer">
-        <span>TYPEVERS AI</span>
-        <span>LEARN. TYPE. CREATE.</span>
-        <span>MADE FOR YOUR NEXT LEVEL.</span>
-      </footer>
-
+      <footer>TYPEVERS AI <span>•</span> BUILD YOUR SKILLS. UNLOCK YOUR POTENTIAL.</footer>
     </main>
   </div>
 
