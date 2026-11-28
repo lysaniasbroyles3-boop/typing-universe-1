@@ -1,7 +1,7 @@
 {
   "name": "typevers-ai-backend",
   "version": "1.0.0",
-  "description": "AI backend for TypeVers",
+  "description": "TypeVers AI paragraph generation backend",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
