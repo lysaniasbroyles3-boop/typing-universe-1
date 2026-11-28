@@ -1,1197 +1,605 @@
-
 "use strict";
 
-/* ==========================================
-   TYPEVERS AI — COMPLETE APPLICATION
-   ========================================== */
-
+const API_URL = "https://typing-universe-1.onrender.com";
+const STORAGE_KEY = "typevers_ai_data_v3";
 const $ = id => document.getElementById(id);
 
-const STORAGE_KEY = "typeverse_ai_data_v2";
-const LESSONS_PER_PAGE = 100;
-const ACHIEVEMENTS_PER_PAGE = 50;
+const defaultData = {
+  username: "Player",
+  avatar: "🚀",
+  xp: 0,
+  bestWpm: 0,
+  accuracyTotal: 0,
+  tests: 0,
+  achievements: [],
+  completedLessons: [],
+  activity: []
+};
 
-/* ==========================================
-   1. DATA AND STORAGE
-   ========================================== */
-
-function freshData() {
-  return {
-    sessions: [],
-    lessons: [],
-    lessonModes: {},
-    totalSeconds: 0,
-    totalCharacters: 0,
-    pythonLessons: [],
-    pythonRuns: 0,
-    lastWpm: 0,
-    unlockedAchievements: [],
-    profile: {
-      username: "",
-      outfit: "purple",
-      hair: "dark",
-      accessory: "none"
-    }
-  };
-}
+let data = loadData();
+let passageText = "";
+let timer = null;
+let secondsLeft = 60;
+let startedAt = 0;
+let sessionStarted = false;
+let sessionFinished = false;
+let selectedAvatar = data.avatar;
+let lessonPage = 1;
+let achievementSearch = "";
+let lessonSearch = "";
+let pyodide = null;
 
 function loadData() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-
-    if (!saved || typeof saved !== "object") {
-      return freshData();
-    }
-
-    return {
-      ...freshData(),
-      ...saved,
-
-      sessions: Array.isArray(saved.sessions) ? saved.sessions : [],
-      lessons: Array.isArray(saved.lessons) ? saved.lessons : [],
-      pythonLessons: Array.isArray(saved.pythonLessons)
-        ? saved.pythonLessons : [],
-      lessonModes: saved.lessonModes &&
-        typeof saved.lessonModes === "object"
-          ? saved.lessonModes : {},
-      unlockedAchievements: Array.isArray(saved.unlockedAchievements)
-        ? saved.unlockedAchievements : [],
-
-      pythonRuns: Number(saved.pythonRuns) || 0,
-      totalSeconds: Number(saved.totalSeconds) || 0,
-      totalCharacters: Number(saved.totalCharacters) || 0,
-
-      profile: {
-        ...freshData().profile,
-        ...(saved.profile || {})
-      }
-    };
-  } catch (error) {
-    console.warn("TypeVers storage could not be loaded:", error);
-    return freshData();
+    return { ...defaultData, ...(saved || {}) };
+  } catch {
+    return { ...defaultData };
   }
 }
 
-let data = loadData();
-
 function saveData() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-  } catch (error) {
-    console.warn("Could not save TypeVers data:", error);
-    setMessage("Your browser could not save your latest progress.");
-  }
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+
+function levelFromXP(xp) {
+  return Math.floor(Math.max(0, xp) / 100) + 1;
+}
+
+function xpIntoLevel(xp) {
+  return Math.max(0, xp) % 100;
 }
 
 function setMessage(message) {
-  const element = $("practice-message");
-  if (element) element.textContent = message;
+  if ($("practice-message")) $("practice-message").textContent = message;
 }
-
-function safeText(value) {
-  return String(value).replace(/[&<>"']/g, char => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;"
-  })[char]);
-}
-
-function bind(id, event, callback) {
-  const element = $(id);
-  if (element) element.addEventListener(event, callback);
-}
-
-/* ==========================================
-   2. NAVIGATION
-   ========================================== */
 
 function showPage(page) {
-  const target = $(page);
+  document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+  document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+
+  const target = $(`page-${page}`);
   if (!target) return;
 
-  document.querySelectorAll(".page").forEach(item => {
-    item.classList.remove("active");
-  });
-
-  document.querySelectorAll(".nav-btn").forEach(item => {
-    item.classList.toggle("active", item.dataset.page === page);
-  });
-
   target.classList.add("active");
+  document.querySelector(`.nav-btn[data-page="${page}"]`)?.classList.add("active");
 
-  if (page === "dashboard") updateDashboard();
-  if (page === "diagnostics") updateDiagnostics();
-  if (page === "academy") renderLessons();
-  if (page === "achievements") updateAchievements();
-  if (page === "python") renderPythonLessons();
+  const names = {
+    dashboard: "Dashboard",
+    typing: "Typing Arena",
+    python: "Python Lab",
+    academy: "Academy",
+    achievements: "Achievements",
+    profile: "Player Profile"
+  };
+
+  $("page-title").textContent = names[page] || "TypeVers AI";
+
+  if (page === "dashboard") renderDashboard();
+  if (page === "achievements") renderAchievements();
+  if (page === "profile") renderProfile();
+  if (page === "academy") renderAcademy();
 }
 
 document.querySelectorAll(".nav-btn").forEach(button => {
-  button.addEventListener("click", () => {
-    if (button.dataset.page) showPage(button.dataset.page);
-  });
+  button.addEventListener("click", () => showPage(button.dataset.page));
 });
 
 document.querySelectorAll("[data-go]").forEach(button => {
-  button.addEventListener("click", () => {
-    showPage(button.dataset.go);
-  });
+  button.addEventListener("click", () => showPage(button.dataset.go));
 });
 
-/* ==========================================
-   3. STATISTICS
-   ========================================== */
+// -------------------- DASHBOARD AND PROFILE --------------------
 
-function average(items, key) {
-  if (!items.length) return 0;
+function renderDashboard() {
+  const level = levelFromXP(data.xp);
+  const progress = xpIntoLevel(data.xp);
+  const average = data.tests
+    ? Math.round(data.accuracyTotal / data.tests)
+    : 100;
 
-  return items.reduce(
-    (sum, item) => sum + (Number(item[key]) || 0),
-    0
-  ) / items.length;
-}
+  $("dash-wpm").textContent = data.bestWpm;
+  $("dash-accuracy").textContent = `${average}%`;
+  $("dash-achievements").textContent = data.achievements.length;
+  $("dash-xp").textContent = data.xp;
+  $("dash-level").textContent = `Level ${level}`;
+  $("dash-level-badge").textContent = level;
+  $("dash-xp-label").textContent = `${data.xp} XP earned`;
+  $("level-progress").style.width = `${progress}%`;
+  $("next-level-text").textContent = `${100 - progress} XP to next level`;
 
-function bestWpm() {
-  return data.sessions.reduce(
-    (best, item) => Math.max(best, Number(item.wpm) || 0),
-    0
-  );
-}
-
-function completedCount() {
-  return new Set(data.lessons).size;
-}
-
-function totalMinutes() {
-  return Math.floor(data.totalSeconds / 60);
-}
-
-function getXP() {
-  return getAchievements()
-    .filter(item => item.unlocked)
-    .reduce((sum, item) => sum + item.xp, 0);
-}
-
-function getPlayerLevel() {
-  return Math.floor(getXP() / 500) + 1;
-}
-
-function updateDashboard() {
-  const avg = Math.round(average(data.sessions, "wpm"));
-  const accuracy = Math.round(average(data.sessions, "accuracy"));
-  const count = completedCount();
-
-  const values = {
-    "dash-wpm": avg,
-    "dash-best": Math.round(bestWpm()),
-    "dash-accuracy": accuracy + "%",
-    "dash-lessons": count,
-    "dash-time": totalMinutes() + " min",
-    "dash-sessions": data.sessions.length,
-    "dash-characters": data.totalCharacters,
-    "dash-achievements": achievementCount(),
-    "sidebar-level": "LEVEL " + getPlayerLevel(),
-    "sidebar-lessons": count + " / 1000 lessons",
-    "player-xp": getXP() + " XP",
-    "player-level": "LEVEL " + getPlayerLevel()
-  };
-
-  Object.entries(values).forEach(([id, value]) => {
-    if ($(id)) $(id).textContent = value;
-  });
-
-  if ($("sidebar-progress")) {
-    $("sidebar-progress").style.width =
-      Math.min(100, count / 10) + "%";
+  const activity = $("recent-activity");
+  if (!data.activity.length) {
+    activity.innerHTML = '<p class="muted">No typing sessions yet. Start your first test!</p>';
+  } else {
+    activity.innerHTML = data.activity.slice(0, 6).map(item => `
+      <div class="activity-item">
+        <strong>${item.wpm} WPM · ${item.accuracy}% accuracy</strong>
+        <small>+${item.xp} XP</small>
+      </div>
+    `).join("");
   }
 
-  if ($("profile-display-name")) {
-    $("profile-display-name").textContent =
-      data.profile.username || "New Player";
-  }
+  $("top-username").textContent = data.username;
+  $("top-level").textContent = `Level ${level}`;
+  $("top-avatar").textContent = data.avatar;
 }
 
-function updateDiagnostics() {
-  const avg = Math.round(average(data.sessions, "wpm"));
-  const accuracy = Math.round(average(data.sessions, "accuracy"));
-  const best = Math.round(bestWpm());
-  const count = completedCount();
+function renderProfile() {
+  const level = levelFromXP(data.xp);
+  $("profile-avatar").textContent = data.avatar;
+  $("profile-heading").textContent = data.username;
+  $("profile-level").textContent = `Level ${level} Explorer`;
+  $("username").value = data.username;
+  selectedAvatar = data.avatar;
 
-  const experience =
-    best >= 70 ? "Advanced" :
-    best >= 40 ? "Intermediate" :
-    best > 0 ? "Developing" : "Beginner";
-
-  const values = {
-    "diag-average": avg + " WPM",
-    "diag-best": best + " WPM",
-    "diag-accuracy": accuracy + "%",
-    "diag-time": totalMinutes() + " min",
-    "diag-sessions": data.sessions.length,
-    "diag-characters": data.totalCharacters,
-    "diag-lessons": count,
-    "diag-level": getPlayerLevel(),
-    "diag-experience": experience
-  };
-
-  Object.entries(values).forEach(([id, value]) => {
-    if ($(id)) $(id).textContent = value;
+  document.querySelectorAll("[data-avatar]").forEach(button => {
+    button.classList.toggle("selected", button.dataset.avatar === selectedAvatar);
   });
 }
 
-/* ==========================================
-   4. TYPING PARAGRAPH GENERATOR
-   ========================================== */
+$("avatar-options").addEventListener("click", event => {
+  const button = event.target.closest("[data-avatar]");
+  if (!button) return;
+  selectedAvatar = button.dataset.avatar;
+  document.querySelectorAll("[data-avatar]").forEach(item => {
+    item.classList.toggle("selected", item === button);
+  });
+  $("profile-avatar").textContent = selectedAvatar;
+});
 
-const topicWords = {
+$("save-profile").addEventListener("click", () => {
+  data.username = $("username").value.trim().slice(0, 20) || "Player";
+  data.avatar = selectedAvatar;
+  saveData();
+  renderProfile();
+  renderDashboard();
+  $("profile-message").textContent = "Profile saved successfully!";
+});
+
+// -------------------- TYPING PARAGRAPH GENERATOR --------------------
+
+const localParagraphs = {
   easy: [
-    "The bright sun shines over the quiet town.",
-    "A small bird sings in a tree near the house.",
-    "Learning to type takes time and steady practice.",
-    "Every new day is a chance to learn something.",
-    "The blue sky looks beautiful after the rain.",
-    "A friendly dog plays outside with its favorite ball.",
-    "Books can take readers on wonderful adventures.",
-    "The little cat sleeps beside the warm window.",
-    "A new idea can become an exciting project.",
-    "Practice helps people develop useful skills."
+    "The sun rises over the quiet town. Birds sing in the trees. A new day brings fresh ideas and exciting opportunities.",
+    "Learning something new can be fun. Practice helps us grow. Every small step can lead to a bigger achievement.",
+    "The curious explorer opened a book. Inside were stories about space, science, and amazing discoveries."
   ],
-
   medium: [
-    "Technology gives people new ways to communicate, create, and explore ideas.",
-    "A strong typing habit develops through patience, focus, and consistent practice.",
-    "Every challenge is an opportunity to discover a skill you did not know you had.",
-    "Creative thinkers use curiosity and imagination to turn simple ideas into useful projects.",
-    "Learning a programming language can help students understand how digital tools work.",
-    "Good communication requires careful thinking and clear explanations.",
-    "Small improvements eventually create meaningful progress.",
-    "Computer science combines mathematics, creativity, and logical reasoning."
+    "Technology gives people creative ways to solve problems. Computers help us organize information, build projects, and communicate with others around the world.",
+    "A successful learner understands that improvement takes patience. Consistent practice builds confidence and makes difficult tasks easier over time.",
+    "The universe contains billions of stars and countless galaxies. Scientists continue to explore its mysteries and discover new information."
   ],
-
   hard: [
-    "Modern technology continues to transform communication, education, creativity, and the way people solve complex problems.",
-    "Developing exceptional keyboard accuracy requires concentration, consistent technique, and the willingness to learn from mistakes.",
-    "Innovation often begins with a question, followed by experimentation, careful observation, and a determination to improve.",
-    "Programming combines logical reasoning with creative problem-solving, allowing people to design tools that accomplish meaningful tasks.",
-    "Understanding complicated systems requires patience, intellectual curiosity, and careful evaluation of available information.",
-    "Scientific discoveries frequently emerge from persistent experimentation and thoughtful interpretation of evidence."
+    "Innovation often begins with a simple question: what if there were a better way? Curiosity encourages experimentation, while persistence turns promising ideas into useful solutions.",
+    "Programming combines logical thinking with creativity. A developer studies a problem, divides it into manageable steps, and tests each solution carefully.",
+    "Scientific discoveries demonstrate how observation, experimentation, and collaboration can expand human understanding of the natural world."
   ]
 };
 
-const paragraphExtras = [
-  "Progress is built through small improvements that become stronger over time.",
-  "The most important part of learning is continuing to move forward.",
-  "Careful practice helps turn unfamiliar skills into comfortable habits.",
-  "A focused mind can accomplish more than it first expects.",
-  "New experiences create opportunities to discover useful abilities.",
-  "Every completed challenge helps build confidence and understanding."
-];
+function localGenerateParagraph() {
+  const difficulty = $("difficulty").value;
+  const topic = $("topic").value;
+  const length = Number($("paragraph-length").value);
+  const pool = localParagraphs[difficulty] || localParagraphs.easy;
 
-function generateParagraph() {
-  const difficulty = $("difficulty")?.value || "easy";
-  const pool = topicWords[difficulty] || topicWords.easy;
+  let result = [];
+  let count = length === 60 ? 1 : length === 100 ? 2 : 3;
 
-  const shuffled = [...pool].sort(() => Math.random() - 0.5);
+  for (let i = 0; i < count; i++) {
+    result.push(pool[Math.floor(Math.random() * pool.length)]);
+  }
 
-  const targetLength =
-    difficulty === "easy" ? 3 :
-    difficulty === "medium" ? 4 : 5;
-
-  return Array.from({ length: targetLength }, (_, index) => {
-    const sentence = shuffled[index % shuffled.length];
-    const extra = paragraphExtras[
-      Math.floor(Math.random() * paragraphExtras.length)
-    ];
-
-    return sentence + " " + extra;
-  }).join(" ");
+  return `${topic[0].toUpperCase()}${topic.slice(1)}: ${result.join(" ")}`;
 }
 
-/* ==========================================
-   5. TYPING TEST ENGINE
-   ========================================== */
+async function generateParagraph(useAI = false) {
+  if (!useAI) return localGenerateParagraph();
 
-let passageText = "";
-let sessionStarted = false;
-let sessionFinished = false;
-let sessionStartTime = 0;
-let timerHandle = null;
-let secondsLeft = 60;
-let elapsedSeconds = 0;
+  try {
+    const response = await fetch(`${API_URL}/api/generate`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        topic: $("topic").value,
+        difficulty: $("difficulty").value,
+        length: Number($("paragraph-length").value)
+      })
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.error || "AI generation failed.");
+    }
+
+    if (!result.paragraph || typeof result.paragraph !== "string") {
+      throw new Error("The AI returned an empty paragraph.");
+    }
+
+    return result.paragraph.trim();
+  } catch (error) {
+    console.error("TypeVers AI:", error);
+    setMessage("AI is unavailable right now. Using the built-in generator instead.");
+    return localGenerateParagraph();
+  }
+}
+
+// -------------------- TYPING TEST --------------------
 
 function renderPassage() {
   const passage = $("passage");
-  const inputElement = $("typing-input");
+  passage.innerHTML = "";
 
-  if (!passage || !inputElement) return;
-
-  const input = inputElement.value;
-  let html = "";
-
-  for (let i = 0; i < passageText.length; i++) {
-    const typed = input[i];
-    let className = "";
-
-    if (typed !== undefined) {
-      className =
-        typed === passageText[i] ? "correct" : "incorrect";
-    } else if (i === input.length) {
-      className = "current";
-    }
-
-    html += `<span class="${className}">${safeText(passageText[i])}</span>`;
-  }
-
-  passage.innerHTML = html;
-}
-
-function getLiveStats() {
-  const typed = $("typing-input")?.value || "";
-  let correct = 0;
-
-  for (let i = 0; i < typed.length; i++) {
-    if (typed[i] === passageText[i]) correct++;
-  }
-
-  const minutes = Math.max(elapsedSeconds / 60, 1 / 60);
-  const wpm = Math.round((correct / 5) / minutes);
-
-  const accuracy = typed.length
-    ? Math.round(correct / typed.length * 100)
-    : 100;
-
-  return { typed, correct, wpm, accuracy };
-}
-
-function formatTime(seconds) {
-  const minutes = Math.floor(seconds / 60);
-  const remainder = seconds % 60;
-
-  return minutes
-    ? `${minutes}m ${remainder}s`
-    : `${remainder}s`;
-}
-
-function updateLiveStats() {
-  const stats = getLiveStats();
-
-  if ($("live-wpm")) $("live-wpm").textContent = stats.wpm;
-  if ($("live-accuracy")) {
-    $("live-accuracy").textContent = stats.accuracy + "%";
-  }
-
-  if ($("live-time")) {
-    $("live-time").textContent =
-      $("time-limit")?.value === "0"
-        ? formatTime(elapsedSeconds)
-        : secondsLeft;
-  }
-
-  renderPassage();
+  [...passageText].forEach((character, index) => {
+    const span = document.createElement("span");
+    span.textContent = character;
+    if (index === 0) span.classList.add("current");
+    passage.appendChild(span);
+  });
 }
 
 function stopTimer() {
-  if (timerHandle) clearInterval(timerHandle);
-  timerHandle = null;
+  if (timer) clearInterval(timer);
+  timer = null;
 }
 
-function beginSession() {
-  if (sessionStarted || sessionFinished) return;
+function resetTypingStats() {
+  $("live-wpm").textContent = "0";
+  $("live-accuracy").textContent = "100%";
+  $("live-time").textContent = secondsLeft;
+  $("live-characters").textContent = "0";
+}
 
+async function preparePractice(useAI = false) {
+  const button = $("generate-btn");
+  button.disabled = true;
+  button.textContent = useAI ? "GENERATING..." : "PREPARING...";
+
+  stopTimer();
+  sessionStarted = false;
+  sessionFinished = false;
+  startedAt = 0;
+
+  try {
+    passageText = await generateParagraph(useAI);
+    secondsLeft = Number($("time-limit").value);
+
+    $("typing-input").value = "";
+    $("typing-input").disabled = false;
+    $("result-panel").classList.add("hidden");
+    $("typing-status").textContent = "READY";
+
+    resetTypingStats();
+    renderPassage();
+
+    if (useAI) {
+      setMessage("Your new paragraph is ready! Start typing.");
+    } else {
+      setMessage("Your practice paragraph is ready!");
+    }
+  } finally {
+    button.disabled = false;
+    button.textContent = "✦ GENERATE WITH AI";
+  }
+}
+
+function startTypingTimer() {
   sessionStarted = true;
-  sessionStartTime = Date.now();
+  startedAt = Date.now();
+  $("typing-status").textContent = "IN PROGRESS";
 
-  const limit = Number($("time-limit")?.value || 60);
+  timer = setInterval(() => {
+    const elapsed = Math.floor((Date.now() - startedAt) / 1000);
+    secondsLeft = Math.max(0, Number($("time-limit").value) - elapsed);
+    $("live-time").textContent = secondsLeft;
 
-  secondsLeft = limit;
-  elapsedSeconds = 0;
-
-  timerHandle = setInterval(() => {
-    elapsedSeconds = Math.floor(
-      (Date.now() - sessionStartTime) / 1000
-    );
-
-    if (limit > 0) {
-      secondsLeft = Math.max(0, limit - elapsedSeconds);
-    }
-
-    updateLiveStats();
-
-    if (limit > 0 && secondsLeft <= 0) {
-      finishSession();
-    }
+    if (secondsLeft <= 0) finishTypingTest();
   }, 250);
 }
 
-function preparePractice() {
-  stopTimer();
+function updateTypingDisplay() {
+  const input = $("typing-input").value;
+  const spans = $("passage").querySelectorAll("span");
+  let correct = 0;
 
-  passageText = generateParagraph();
+  spans.forEach((span, index) => {
+    span.classList.remove("correct", "incorrect", "current");
 
-  sessionStarted = false;
-  sessionFinished = false;
-  elapsedSeconds = 0;
+    if (index < input.length) {
+      if (input[index] === passageText[index]) {
+        span.classList.add("correct");
+        correct++;
+      } else {
+        span.classList.add("incorrect");
+      }
+    } else if (index === input.length) {
+      span.classList.add("current");
+    }
+  });
 
-  secondsLeft = Number($("time-limit")?.value || 60);
+  const accuracy = input.length
+    ? Math.round((correct / input.length) * 100)
+    : 100;
 
-  if ($("typing-input")) {
-    $("typing-input").value = "";
-    $("typing-input").disabled = false;
+  const elapsedMinutes = Math.max((Date.now() - startedAt) / 60000, 1 / 60);
+  const wpm = sessionStarted
+    ? Math.round((correct / 5) / elapsedMinutes)
+    : 0;
+
+  $("live-wpm").textContent = wpm;
+  $("live-accuracy").textContent = `${accuracy}%`;
+  $("live-characters").textContent = input.length;
+
+  if (input.length >= passageText.length) {
+    finishTypingTest();
   }
-
-  if ($("result-panel")) {
-    $("result-panel").classList.add("hidden");
-  }
-
-  if ($("live-wpm")) $("live-wpm").textContent = "0";
-  if ($("live-accuracy")) $("live-accuracy").textContent = "100%";
-  if ($("live-time")) $("live-time").textContent = secondsLeft || "0";
-
-  renderPassage();
-
-  setMessage("Your new paragraph is ready. Start typing when you're ready.");
 }
 
-function finishSession() {
-  if (!passageText || sessionFinished) return;
+$("typing-input").addEventListener("input", () => {
+  if (sessionFinished) return;
 
-  if (sessionStarted) {
-    elapsedSeconds = Math.max(
-      1,
-      Math.floor((Date.now() - sessionStartTime) / 1000)
-    );
+  if (!sessionStarted && $("typing-input").value.length > 0) {
+    startTypingTimer();
   }
 
-  stopTimer();
+  if (sessionStarted) updateTypingDisplay();
+});
 
-  const stats = getLiveStats();
-
+function finishTypingTest() {
+  if (sessionFinished) return;
   sessionFinished = true;
-  sessionStarted = false;
+  stopTimer();
 
-  const finalMinutes = Math.max(elapsedSeconds / 60, 1 / 60);
+  const input = $("typing-input").value;
+  let correct = 0;
 
-  const wpm = Math.round(
-    (stats.correct / 5) / finalMinutes
-  );
+  for (let i = 0; i < input.length; i++) {
+    if (input[i] === passageText[i]) correct++;
+  }
 
-  const session = {
-    wpm,
-    accuracy: stats.accuracy,
-    characters: stats.typed.length,
-    seconds: elapsedSeconds,
-    date: Date.now()
-  };
+  const accuracy = input.length
+    ? Math.round((correct / input.length) * 100)
+    : 0;
 
-  data.sessions.push(session);
-  data.totalSeconds += elapsedSeconds;
-  data.totalCharacters += stats.typed.length;
-  data.lastWpm = wpm;
+  const elapsedMinutes = Math.max((Date.now() - startedAt) / 60000, 1 / 60);
+  const wpm = Math.round((correct / 5) / elapsedMinutes);
+  const xpEarned = Math.max(5, Math.round(wpm * accuracy / 100));
 
+  $("typing-input").disabled = true;
+  $("typing-status").textContent = "COMPLETE";
+
+  data.tests++;
+  data.accuracyTotal += accuracy;
+  data.bestWpm = Math.max(data.bestWpm, wpm);
+  data.xp += xpEarned;
+
+  data.activity.unshift({ wpm, accuracy, xp: xpEarned });
+  data.activity = data.activity.slice(0, 10);
+
+  checkAchievements();
   saveData();
 
-  if ($("typing-input")) $("typing-input").disabled = true;
+  $("result-wpm").textContent = wpm;
+  $("result-accuracy").textContent = `${accuracy}%`;
+  $("result-xp").textContent = xpEarned;
+  $("result-panel").classList.remove("hidden");
 
-  if ($("result-wpm")) $("result-wpm").textContent = wpm;
-  if ($("result-accuracy")) {
-    $("result-accuracy").textContent = stats.accuracy + "%";
-  }
-  if ($("result-characters")) {
-    $("result-characters").textContent = stats.typed.length;
-  }
-
-  if ($("result-panel")) {
-    $("result-panel").classList.remove("hidden");
-  }
-
-  setMessage("Session saved! Your progress has been updated.");
-
-  checkAchievementUnlocks();
-  updateDashboard();
-  updateDiagnostics();
-  updateAchievements();
+  setMessage("Challenge complete! Your progress has been saved.");
+  renderDashboard();
 }
 
-bind("generate-btn", "click", preparePractice);
-bind("reset-btn", "click", preparePractice);
-bind("finish-btn", "click", finishSession);
-
-bind("typing-input", "input", () => {
-  if (!passageText || sessionFinished) return;
-
-  if ($("typing-input").value.length > 0) {
-    beginSession();
-  }
-
-  updateLiveStats();
-
-  if ($("typing-input").value === passageText) {
-    finishSession();
-  }
-});
-
-bind("time-limit", "change", () => {
-  if (!sessionStarted) {
-    secondsLeft = Number($("time-limit").value);
-
-    if ($("live-time")) {
-      $("live-time").textContent = secondsLeft || "0";
-    }
-  }
-});
-
-/* ==========================================
-   6. ACADEMY — 1,000 LESSONS
-   ========================================== */
-
-let lessonPage = 1;
-let activeLesson = 0;
-
-const lessonDifficulty = {
-  beginner: "Beginner",
-  intermediate: "Intermediate",
-  hard: "Hard"
-};
-
-const lessonWords = {
-  beginner: [
-    "The little bird sings in the morning.",
-    "Learning something new can be fun.",
-    "The sun shines over the green trees.",
-    "Practice helps us become better.",
-    "Every day brings a new adventure.",
-    "The friendly dog runs across the yard.",
-    "Reading books can teach us new things.",
-    "A quiet room can help us focus.",
-    "The stars shine brightly at night.",
-    "Small steps can lead to great things.",
-    "The blue ocean looks beautiful today.",
-    "A good idea can grow into something amazing."
-  ],
-
-  intermediate: [
-    "Technology continues to create exciting opportunities for students around the world.",
-    "Developing excellent typing skills requires patience, concentration, and regular practice.",
-    "Creative thinkers transform interesting questions into useful ideas and innovative projects.",
-    "Education provides valuable knowledge that helps people understand their changing environment.",
-    "Successful programmers combine logical reasoning with imagination and problem-solving abilities.",
-    "Communication becomes more effective when people organize their thoughts carefully.",
-    "Consistent improvement happens when challenging experiences become learning opportunities.",
-    "Exploring unfamiliar subjects encourages curiosity and develops independent thinking.",
-    "Computer systems process information through carefully organized instructions.",
-    "Learning new techniques can make difficult tasks easier and more efficient."
-  ],
-
-  hard: [
-    "Technological advancement continually reshapes communication, education, scientific discovery, and professional collaboration.",
-    "Exceptional keyboard proficiency requires deliberate practice, consistent concentration, and precise coordination.",
-    "Innovative problem-solving combines analytical reasoning, experimentation, observation, and creative interpretation.",
-    "Understanding complicated systems requires patience, intellectual curiosity, and a willingness to reconsider assumptions.",
-    "Programming transforms abstract mathematical concepts into practical applications through structured computational instructions.",
-    "Scientific investigation depends upon carefully evaluating evidence before developing reliable conclusions.",
-    "Effective problem-solving requires recognizing patterns, examining alternatives, and evaluating potential consequences.",
-    "Digital innovation introduces opportunities that require thoughtful planning and responsible implementation.",
-    "Complex challenges become manageable when they are separated into smaller, understandable components.",
-    "Continuous learning encourages adaptability in an increasingly interconnected technological environment."
-  ]
-};
-
-function getLessonText(level, difficulty = "beginner") {
-  const pool = lessonWords[difficulty] || lessonWords.beginner;
-
-  const first = pool[(level - 1) % pool.length];
-  const second = pool[(level * 3 + 2) % pool.length];
-  const third = pool[(level * 7 + 4) % pool.length];
-  const fourth = pool[(level * 11 + 6) % pool.length];
-
-  if (difficulty === "beginner") {
-    return first + " " + second;
-  }
-
-  if (difficulty === "intermediate") {
-    return first + " " + second + " " + third;
-  }
-
-  return first + " " + second + " " + third + " " + fourth;
-}
-
-function renderLessons() {
-  const grid = $("lesson-grid");
-  if (!grid) return;
-
-  const search = $("lesson-search")?.value.trim().toLowerCase() || "";
-  const filter = $("lesson-filter")?.value || "all";
-
-  const start = (lessonPage - 1) * LESSONS_PER_PAGE + 1;
-  const end = Math.min(lessonPage * LESSONS_PER_PAGE, 1000);
-
-  let html = "";
-
-  for (let level = start; level <= end; level++) {
-    const completed = data.lessons.includes(level);
-
-    if (search && !(`lesson ${level}`).includes(search)) continue;
-    if (filter === "completed" && !completed) continue;
-    if (filter === "available" && completed) continue;
-
-    html += `
-      <button class="lesson-card ${completed ? "completed" : ""}"
-        data-lesson="${level}">
-        <strong>Lesson ${level}</strong>
-        <small>${completed ? "✓ Completed" : "Start lesson →"}</small>
-      </button>
-    `;
-  }
-
-  grid.innerHTML = html ||
-    '<p class="muted">No lessons match your search.</p>';
-
-  if ($("lesson-page")) {
-    $("lesson-page").textContent = `Page ${lessonPage} of 10`;
-  }
-
-  if ($("lesson-prev")) $("lesson-prev").disabled = lessonPage === 1;
-  if ($("lesson-next")) $("lesson-next").disabled = lessonPage === 10;
-
-  updateAcademyProgress();
-
-  grid.querySelectorAll("[data-lesson]").forEach(button => {
-    button.addEventListener("click", () => {
-      openLesson(Number(button.dataset.lesson));
-    });
-  });
-}
-
-function updateAcademyProgress() {
-  const count = completedCount();
-  const percent = Math.round(count / 1000 * 100);
-
-  if ($("academy-progress")) {
-    $("academy-progress").textContent = `${count} / 1000 completed`;
-  }
-
-  if ($("academy-percent")) {
-    $("academy-percent").textContent = percent + "%";
-  }
-
-  if ($("academy-bar")) {
-    $("academy-bar").style.width = percent + "%";
-  }
-}
-
-function ensureLessonDifficultyControl() {
-  if ($("lesson-difficulty")) return;
-
-  const passage = $("lesson-passage");
-  if (!passage || !passage.parentNode) return;
-
-  const wrapper = document.createElement("div");
-  wrapper.className = "lesson-difficulty-control";
-
-  const label = document.createElement("label");
-  label.textContent = "Lesson Difficulty";
-  label.htmlFor = "lesson-difficulty";
-
-  const select = document.createElement("select");
-  select.id = "lesson-difficulty";
-
-  Object.entries(lessonDifficulty).forEach(([value, name]) => {
-    const option = document.createElement("option");
-    option.value = value;
-    option.textContent = name;
-    select.appendChild(option);
-  });
-
-  wrapper.append(label, select);
-  passage.parentNode.insertBefore(wrapper, passage);
-
-  select.addEventListener("change", () => {
-    passage.textContent = getLessonText(activeLesson, select.value);
-
-    if ($("lesson-input")) $("lesson-input").value = "";
-
-    if ($("lesson-feedback")) {
-      $("lesson-feedback").textContent =
-        "Difficulty changed. Try the new passage!";
-    }
-  });
-}
-
-function openLesson(level) {
-  activeLesson = level;
-
-  ensureLessonDifficultyControl();
-
-  if ($("lesson-work")) {
-    $("lesson-work").classList.remove("hidden");
-  }
-
-  if ($("lesson-title")) {
-    $("lesson-title").textContent = "Lesson " + level;
-  }
-
-  if ($("lesson-instructions")) {
-    $("lesson-instructions").textContent =
-      "Choose your difficulty and type the passage accurately.";
-  }
-
-  if ($("lesson-difficulty")) {
-    $("lesson-difficulty").value = "beginner";
-  }
-
-  if ($("lesson-passage")) {
-    $("lesson-passage").textContent =
-      getLessonText(level, "beginner");
-  }
-
-  if ($("lesson-input")) $("lesson-input").value = "";
-  if ($("lesson-feedback")) $("lesson-feedback").textContent = "";
-
-  $("lesson-work")?.scrollIntoView({
-    behavior: "smooth",
-    block: "start"
-  });
-
-  if ($("lesson-input")) $("lesson-input").focus();
-}
-
-bind("lesson-prev", "click", () => {
-  lessonPage = Math.max(1, lessonPage - 1);
-  renderLessons();
-});
-
-bind("lesson-next", "click", () => {
-  lessonPage = Math.min(10, lessonPage + 1);
-  renderLessons();
-});
-
-bind("lesson-search", "input", () => {
-  lessonPage = 1;
-  renderLessons();
-});
-
-bind("lesson-filter", "change", () => {
-  lessonPage = 1;
-  renderLessons();
-});
-
-bind("close-lesson", "click", () => {
-  $("lesson-work")?.classList.add("hidden");
-});
-
-bind("lesson-check", "click", () => {
-  if (!$("lesson-passage") || !$("lesson-input")) return;
-
-  const expected = $("lesson-passage").textContent;
-  const actual = $("lesson-input").value;
-
-  if (actual !== expected) {
-    let correct = 0;
-
-    for (let i = 0; i < Math.min(actual.length, expected.length); i++) {
-      if (actual[i] === expected[i]) correct++;
-    }
-
-    const accuracy = actual.length
-      ? Math.round(correct / actual.length * 100)
-      : 0;
-
-    if ($("lesson-feedback")) {
-      $("lesson-feedback").textContent =
-        `Not quite yet. Your accuracy is ${accuracy}%. Keep practicing!`;
-    }
-
-    return;
-  }
-
-  const mode = $("lesson-difficulty")?.value || "beginner";
-  const completionKey = `${activeLesson}:${mode}`;
-
-  data.lessonModes[completionKey] = true;
-
-  if (!data.lessons.includes(activeLesson)) {
-    data.lessons.push(activeLesson);
-  }
-
-  saveData();
-
-  if ($("lesson-feedback")) {
-    $("lesson-feedback").textContent =
-      `Lesson completed in ${lessonDifficulty[mode]} mode! Great work!`;
-  }
-
-  checkAchievementUnlocks();
-  renderLessons();
-  updateDashboard();
-  updateDiagnostics();
-});
-
-/* ==========================================
-   7. ACHIEVEMENTS — 1,000 TOTAL
-   ========================================== */
-
-const achievementCategories = [
-  {
-    id: "speed",
-    name: "Speed Champion",
-    description: "Reach higher typing speeds.",
-    icon: "🚀",
-    test: tier => bestWpm() >= tier * 5
-  },
-  {
-    id: "accuracy",
-    name: "Accuracy Master",
-    description: "Improve your typing accuracy.",
-    icon: "🎯",
-    test: tier =>
-      data.sessions.some(session =>
-        session.accuracy >= 80 + tier * 0.16
-      )
-  },
-  {
-    id: "sessions",
-    name: "Practice Legend",
-    description: "Complete typing sessions.",
-    icon: "⌨️",
-    test: tier => data.sessions.length >= tier
-  },
-  {
-    id: "lessons",
-    name: "Academy Explorer",
-    description: "Complete academy difficulty challenges.",
-    icon: "📚",
-    test: tier => Object.keys(data.lessonModes).length >= tier
-  },
-  {
-    id: "time",
-    name: "Time Master",
-    description: "Spend time practicing.",
-    icon: "⏱️",
-    test: tier => data.totalSeconds >= tier * 300
-  },
-  {
-    id: "characters",
-    name: "Keyboard Warrior",
-    description: "Type more characters.",
-    icon: "⚡",
-    test: tier => data.totalCharacters >= tier * 250
-  },
-  {
-    id: "python",
-    name: "Python Developer",
-    description: "Practice Python coding.",
-    icon: "🐍",
-    test: tier =>
-      data.pythonLessons.length * 10 + data.pythonRuns >= tier
-  },
-  {
-    id: "days",
-    name: "Consistency Master",
-    description: "Practice on different days.",
-    icon: "🌟",
-    test: tier => {
-      const days = new Set(
-        data.sessions.map(session =>
-          new Date(session.date).toDateString()
-        )
-      );
-
-      return days.size >= tier;
-    }
-  }
+$("generate-btn").addEventListener("click", () => preparePractice(true));
+$("reset-btn").addEventListener("click", () => preparePractice(false));
+$("try-again-btn").addEventListener("click", () => preparePractice(false));
+
+// -------------------- ACHIEVEMENTS --------------------
+
+const achievementDefinitions = [
+  { name: "First Steps", description: "Complete your first typing test.", icon: "🌱", test: () => data.tests >= 1 },
+  { name: "Getting Started", description: "Complete 5 typing tests.", icon: "🚀", test: () => data.tests >= 5 },
+  { name: "Practice Pro", description: "Complete 10 typing tests.", icon: "⌨️", test: () => data.tests >= 10 },
+  { name: "Speed Starter", description: "Reach 20 WPM.", icon: "⚡", test: () => data.bestWpm >= 20 },
+  { name: "Speed Builder", description: "Reach 40 WPM.", icon: "💨", test: () => data.bestWpm >= 40 },
+  { name: "Speed Champion", description: "Reach 60 WPM.", icon: "🏎️", test: () => data.bestWpm >= 60 },
+  { name: "Accuracy Ace", description: "Complete a test with at least 95% accuracy.", icon: "🎯", test: () => data.activity.some(a => a.accuracy >= 95) },
+  { name: "XP Collector", description: "Earn 100 XP.", icon: "✨", test: () => data.xp >= 100 },
+  { name: "XP Explorer", description: "Earn 500 XP.", icon: "💎", test: () => data.xp >= 500 },
+  { name: "Academy Student", description: "Complete an Academy lesson.", icon: "📚", test: () => data.completedLessons.length >= 1 }
 ];
 
-function buildAchievements() {
-  const result = [];
+function achievementList() {
+  const list = [...achievementDefinitions];
 
-  achievementCategories.forEach(category => {
-    for (let tier = 1; tier <= 125; tier++) {
-      result.push({
-        id: `${category.id}-${tier}`,
-        name: `${category.name} ${tier}`,
-        description: `${category.description} Milestone ${tier}.`,
-        icon: category.icon,
-        xp: tier * 10,
-        test: () => category.test(tier)
-      });
+  for (let i = list.length; i < 1000; i++) {
+    const number = i + 1;
+    const requiredTests = number * 2;
+    list.push({
+      name: `Typing Milestone ${number}`,
+      description: `Complete ${requiredTests} typing tests to unlock this milestone.`,
+      icon: ["🏆", "⭐", "🔥", "🌟", "💠"][i % 5],
+      test: () => data.tests >= requiredTests
+    });
+  }
+
+  return list;
+}
+
+function checkAchievements() {
+  achievementList().forEach((achievement, index) => {
+    if (achievement.test() && !data.achievements.includes(index)) {
+      data.achievements.push(index);
+      data.xp += 10;
+      setMessage(`Achievement unlocked: ${achievement.name}! +10 XP`);
     }
   });
-
-  return result;
 }
 
-const achievements = buildAchievements();
-let achievementPage = 1;
-
-function getAchievements() {
-  return achievements.map(item => ({
-    ...item,
-    unlocked: item.test()
-  }));
-}
-
-function achievementCount() {
-  return getAchievements().filter(item => item.unlocked).length;
-}
-
-function checkAchievementUnlocks() {
-  const unlocked = getAchievements().filter(item => item.unlocked);
-  const previous = new Set(data.unlockedAchievements);
-
-  const newlyUnlocked = unlocked.filter(
-    item => !previous.has(item.id)
+function renderAchievements() {
+  const all = achievementList();
+  const filtered = all.filter(item =>
+    item.name.toLowerCase().includes(achievementSearch) ||
+    item.description.toLowerCase().includes(achievementSearch)
   );
 
-  data.unlockedAchievements = unlocked.map(item => item.id);
+  $("achievement-total").textContent = data.achievements.length;
+  $("achievement-xp").textContent = data.xp;
+  $("achievement-count").textContent = `${data.achievements.length} unlocked`;
 
-  saveData();
+  $("achievement-list").innerHTML = filtered.map(item => {
+    const index = all.indexOf(item);
+    const unlocked = data.achievements.includes(index);
 
-  if (newlyUnlocked.length > 0) {
-    showAchievementNotification(newlyUnlocked[0]);
-  }
+    return `
+      <article class="achievement-item ${unlocked ? "unlocked" : ""}">
+        <div class="achievement-icon">${unlocked ? item.icon : "🔒"}</div>
+        <strong>${item.name}</strong>
+        <small>${item.description}</small>
+        <small>${unlocked ? "UNLOCKED" : "NOT YET UNLOCKED"}</small>
+      </article>
+    `;
+  }).join("");
 }
 
-function showAchievementNotification(item) {
-  let notification = $("achievement-notification");
-
-  if (!notification) {
-    notification = document.createElement("div");
-    notification.id = "achievement-notification";
-    notification.className = "achievement-notification";
-    document.body.appendChild(notification);
-  }
-
-  notification.textContent =
-    `🏆 Achievement unlocked: ${item.name} (+${item.xp} XP)`;
-
-  notification.classList.add("visible");
-
-  setTimeout(() => {
-    notification.classList.remove("visible");
-  }, 3500);
-}
-
-function updateAchievements() {
-  const items = getAchievements();
-  const unlocked = items.filter(item => item.unlocked);
-
-  if ($("achievement-count")) {
-    $("achievement-count").textContent = unlocked.length;
-  }
-
-  if ($("achievement-lessons")) {
-    $("achievement-lessons").textContent = completedCount();
-  }
-
-  if ($("achievement-speed")) {
-    $("achievement-speed").textContent = Math.round(bestWpm());
-  }
-
-  if ($("achievement-sessions")) {
-    $("achievement-sessions").textContent = data.sessions.length;
-  }
-
-  const grid = $("achievement-grid");
-  if (!grid) return;
-
-  const totalPages = Math.ceil(items.length / ACHIEVEMENTS_PER_PAGE);
-
-  achievementPage = Math.min(achievementPage, totalPages);
-
-  const start = (achievementPage - 1) * ACHIEVEMENTS_PER_PAGE;
-  const visible = items.slice(
-    start,
-    start + ACHIEVEMENTS_PER_PAGE
-  );
-
-  grid.innerHTML = visible.map(item => `
-    <div class="achievement-card ${item.unlocked ? "unlocked" : ""}">
-      <div class="achievement-icon">${item.icon}</div>
-      <h3>${safeText(item.name)}</h3>
-      <p>${safeText(item.description)}</p>
-      <small>${item.unlocked ? "✓ UNLOCKED" : "🔒 LOCKED"}</small>
-      <small>${item.xp} XP</small>
-    </div>
-  `).join("");
-
-  let controls = $("achievement-pagination");
-
-  if (!controls) {
-    controls = document.createElement("div");
-    controls.id = "achievement-pagination";
-    grid.insertAdjacentElement("afterend", controls);
-  }
-
-  controls.innerHTML = `
-    <button id="achievement-prev"
-      ${achievementPage === 1 ? "disabled" : ""}>
-      Previous
-    </button>
-
-    <span>Page ${achievementPage} of ${totalPages}</span>
-
-    <button id="achievement-next"
-      ${achievementPage === totalPages ? "disabled" : ""}>
-      Next
-    </button>
-  `;
-
-  bind("achievement-prev", "click", () => {
-    achievementPage--;
-    updateAchievements();
-  });
-
-  bind("achievement-next", "click", () => {
-    achievementPage++;
-    updateAchievements();
-  });
-}
-
-/* ==========================================
-   8. PLAYER PROFILE AND AVATAR
-   ========================================== */
-
-const outfitColors = {
-  purple: "#7955db",
-  blue: "#287bd5",
-  green: "#279c70",
-  red: "#d64c58",
-  black: "#292936",
-  gold: "#d5a32e"
-};
-
-const hairColors = {
-  dark: "#29212b",
-  brown: "#75452e",
-  blonde: "#e5bd52",
-  red: "#c94b39",
-  none: "transparent"
-};
-
-function renderProfile() {
-  const profile = data.profile;
-
-  if ($("profile-username")) {
-    $("profile-username").value = profile.username || "";
-  }
-
-  if ($("profile-outfit")) {
-    $("profile-outfit").value = profile.outfit;
-  }
-
-  if ($("profile-hair")) {
-    $("profile-hair").value = profile.hair;
-  }
-
-  if ($("profile-accessory")) {
-    $("profile-accessory").value = profile.accessory;
-  }
-
-  updateAvatarPreview();
-
-  if ($("profile-display-name")) {
-    $("profile-display-name").textContent =
-      profile.username || "New Player";
-  }
-}
-
-function updateAvatarPreview() {
-  const character = $("avatar-character");
-  if (!character) return;
-
-  const outfit = $("profile-outfit")?.value || "purple";
-  const hair = $("profile-hair")?.value || "dark";
-  const accessory = $("profile-accessory")?.value || "none";
-
-  const hairElement = $("avatar-hair");
-  const accessoryElement = $("avatar-accessory");
-  const body = $("avatar-body");
-
-  character.style.setProperty(
-    "--outfit-color",
-    outfitColors[outfit] || outfitColors.purple
-  );
-
-  if (hairElement) {
-    hairElement.style.color = hairColors[hair] || hairColors.dark;
-    hairElement.textContent = hair === "none" ? "" : "●";
-  }
-
-  const accessories = {
-    none: "",
-    glasses: "👓",
-    crown: "👑",
-    cap: "🧢",
-    star: "⭐"
-  };
-
-  if (accessoryElement) {
-    accessoryElement.textContent = accessories[accessory] || "";
-  }
-
-  if (body) {
-    body.style.background =
-      outfitColors[outfit] || outfitColors.purple;
-  }
-
-  character.className = "avatar-character outfit-" + outfit;
-
-  if ($("profile-display-name")) {
-    $("profile-display-name").textContent =
-      $("profile-username")?.value.trim() || "New Player";
-  }
-}
-
-["profile-outfit", "profile-hair", "profile-accessory",
- "profile-username"].forEach(id => {
-  bind(id, "input", updateAvatarPreview);
-  bind(id, "change", updateAvatarPreview);
+$("achievement-search").addEventListener("input", event => {
+  achievementSearch = event.target.value.toLowerCase();
+  renderAchievements();
 });
 
-bind("save-profile", "click", () => {
-  const username = $("profile-username")?.value.trim() || "";
+// -------------------- ACADEMY: 1,000 LESSONS --------------------
 
-  if (!username) {
-    if ($("profile-message")) {
-      $("profile-message").textContent =
-        "Please enter a username first.";
-    }
-    return;
+const lessonTopics = [
+  "Home Row Basics", "Top Row Practice", "Bottom Row Practice",
+  "Capital Letters", "Number Row", "Punctuation Practice",
+  "Common Words", "Short Sentences", "Long Sentences",
+  "Speed Training", "Accuracy Training", "Advanced Typing"
+];
+
+function getAcademyLessons() {
+  return Array.from({ length: 1000 }, (_, index) => {
+    const topic = lessonTopics[index % lessonTopics.length];
+    const level = Math.floor(index / 100) + 1;
+
+    return {
+      id: index + 1,
+      title: `${topic} ${Math.floor(index / lessonTopics.length) + 1}`,
+      level,
+      description: `Lesson ${index + 1} · Level ${level}`
+    };
+  });
+}
+
+function renderAcademy() {
+  const lessons = getAcademyLessons().filter(lesson =>
+    lesson.title.toLowerCase().includes(lessonSearch) ||
+    lesson.description.toLowerCase().includes(lessonSearch)
+  );
+
+  const perPage = 20;
+  const pages = Math.max(1, Math.ceil(lessons.length / perPage));
+  lessonPage = Math.min(lessonPage, pages);
+
+  const shown = lessons.slice((lessonPage - 1) * perPage, lessonPage * perPage);
+
+  $("lesson-count").textContent = `${lessons.length} lessons`;
+  $("lesson-page").textContent = `Page ${lessonPage} of ${pages}`;
+
+  $("academy-list").innerHTML = shown.map(lesson => {
+    const completed = data.completedLessons.includes(lesson.id);
+
+    return `
+      <button class="academy-item" data-lesson="${lesson.id}">
+        <span class="lesson-number">${completed ? "✓" : lesson.id}</span>
+        <span><strong>${lesson.title}</strong><small>${lesson.description} · ${completed ? "Completed" : "Not completed"}</small></span>
+      </button>
+    `;
+  }).join("");
+
+  $("lesson-prev").disabled = lessonPage <= 1;
+  $("lesson-next").disabled = lessonPage >= pages;
+}
+
+$("academy-list").addEventListener("click", event => {
+  const button = event.target.closest("[data-lesson]");
+  if (!button) return;
+
+  const id = Number(button.dataset.lesson);
+  if (!data.completedLessons.includes(id)) {
+    data.completedLessons.push(id);
+    data.xp += 5;
+    checkAchievements();
+    saveData();
   }
 
-  data.profile = {
-    username: username.slice(0, 20),
-    outfit: $("profile-outfit")?.value || "purple",
-    hair: $("profile-hair")?.value || "dark",
-    accessory: $("profile-accessory")?.value || "none"
-  };
+  const lesson = getAcademyLessons()[id - 1];
+  $("practice-message").textContent = `Academy lesson selected: ${lesson.title}. Try a typing practice to keep improving!`;
+  showPage("typing");
+  preparePractice(false);
+});
 
-  saveData();
-  renderProfile();
-  updateDashboard();
+$("lesson-search").addEventListener("input", event => {
+  lessonSearch = event.target.value.toLowerCase();
+  lessonPage = 1;
+  renderAcademy();
+});
 
-  if ($("profile-message")) {
-    $("profile-message").textContent =
-      "✓ Your profile has been saved!";
+$("lesson-prev").addEventListener("click", () => {
+  lessonPage = Math.max(1, lessonPage - 1);
+  renderAcademy();
+});
+
+$("lesson-next").addEventListener("click", () => {
+  lessonPage++;
+  renderAcademy();
+});
+
+// -------------------- PYTHON LAB --------------------
+
+async function initializePython() {
+  if (pyodide) return pyodide;
+
+  $("python-status").textContent = "LOADING PYTHON...";
+  $("python-output").textContent = "Starting Python runtime. This may take a moment...";
+
+  try {
+    pyodide = await loadPyodide();
+    $("python-status").textContent = "PYTHON READY";
+    $("python-output").textContent = "Python is ready! Write code and press RUN CODE.";
+    return pyodide;
+  } catch (error) {
+    console.error(error);
+    $("python-status").textContent = "PYTHON UNAVAILABLE";
+    $("python-output").textContent = "Could not load Python. Check your internet connection and refresh.";
+    return null;
+  }
+}
+
+$("run-python").addEventListener("click", async () => {
+  const runtime = await initializePython();
+  if (!runtime) return;
+
+  const button = $("run-python");
+  button.disabled = true;
+  button.textContent = "RUNNING...";
+
+  try {
+    const code = $("python-code").value;
+    let output = "";
+
+    runtime.setStdout({ batched: text => { output += text; } });
+    runtime.setStderr({ batched: text => { output += text; } });
+
+    await runtime.runPythonAsync(code);
+    $("python-output").textContent = output || "Program finished with no output.";
+  } catch (error) {
+    $("python-output").textContent = String(error);
+  } finally {
+    button.disabled = false;
+    button.textContent = "▶ RUN CODE";
   }
 });
 
-function initializeProfile() {
-  renderProfile();
-
-  if (!data.profile.username && $("profile-message")) {
-    $("profile-message").textContent =
-      "Welcome! Choose a username to get started.";
-  }
-}
-
-/* ==========================================
-   9. PYTHON ACADEMY
-   ========================================== */
-
-const pythonLessons = [
+const pythonLessonData = [
   {
     title: "1. Printing Text",
     description: "Use print() to display a message.",
@@ -1199,330 +607,77 @@ const pythonLessons = [
   },
   {
     title: "2. Variables",
-    description: "Store information in named variables.",
-    code: 'name = "Student"\nprint(name)'
+    description: "Store information in a variable.",
+    code: 'player = "Explorer"\nlevel = 1\nprint(player)\nprint(level)'
   },
   {
     title: "3. Numbers",
-    description: "Use Python to calculate values.",
-    code: 'a = 12\nb = 8\nprint(a + b)'
+    description: "Perform simple calculations.",
+    code: "first_number = 10\nsecond_number = 5\nprint(first_number + second_number)"
   },
   {
-    title: "4. Strings",
-    description: "Join text together.",
-    code: 'first = "Type"\nsecond = "Verse"\nprint(first + second)'
+    title: "4. If Statements",
+    description: "Make decisions in your program.",
+    code: 'score = 85\nif score >= 70:\n    print("You passed!")\nelse:\n    print("Try again!")'
   },
   {
-    title: "5. If Statements",
-    description: "Make a decision with if.",
-    code: 'score = 85\nif score >= 70:\n    print("Great work!")\nelse:\n    print("Keep practicing!")'
+    title: "5. Loops",
+    description: "Repeat an action with a loop.",
+    code: 'for number in range(1, 6):\n    print("Number", number)'
   },
   {
-    title: "6. Loops",
-    description: "Repeat an action with for.",
-    code: 'for number in range(1, 6):\n    print(number)'
-  },
-  {
-    title: "7. Lists",
-    description: "Store multiple values in a list.",
-    code: 'colors = ["blue", "purple", "green"]\nfor color in colors:\n    print(color)'
-  },
-  {
-    title: "8. Functions",
-    description: "Create reusable code.",
-    code: 'def greet(name):\n    print("Hello,", name)\n\ngreet("Student")'
-  },
-  {
-    title: "9. User Input",
-    description: "Learn how input works.",
-    code: 'answer = "Python"\nprint("You chose:", answer)'
-  },
-  {
-    title: "10. Mini Project",
-    description: "Combine variables and calculations.",
-    code: 'name = "Coder"\npoints = 10\nprint(name, "has", points, "points!")'
+    title: "6. Functions",
+    description: "Create reusable blocks of code.",
+    code: 'def greet(name):\n    print("Hello,", name)\n\ngreet("Explorer")'
   }
 ];
 
-let selectedPythonLesson = -1;
-let pyodideInstance = null;
-let pyodideLoading = false;
-
 function renderPythonLessons() {
-  const list = $("python-lesson-list");
-  if (!list) return;
-
-  list.innerHTML = pythonLessons.map((lesson, index) => {
-    const done = data.pythonLessons.includes(index);
-
-    return `
-      <button class="python-lesson" data-python-lesson="${index}">
-        <strong>${safeText(lesson.title)}</strong>
-        <small>${done ? "✓ Completed" : safeText(lesson.description)}</small>
-      </button>
-    `;
-  }).join("");
-
-  list.querySelectorAll("[data-python-lesson]").forEach(button => {
-    button.addEventListener("click", () => {
-      selectPythonLesson(Number(button.dataset.pythonLesson));
-    });
-  });
+  $("python-lessons").innerHTML = pythonLessonData.map((lesson, index) => `
+    <button class="lesson-item" data-python-lesson="${index}">
+      <strong>${lesson.title}</strong>
+      <small>${lesson.description}</small>
+    </button>
+  `).join("");
 }
 
-function selectPythonLesson(index) {
-  if (!pythonLessons[index]) return;
+$("python-lessons").addEventListener("click", event => {
+  const button = event.target.closest("[data-python-lesson]");
+  if (!button) return;
 
-  selectedPythonLesson = index;
-  const lesson = pythonLessons[index];
-
-  $("python-current")?.classList.remove("hidden");
-
-  if ($("python-lesson-title")) {
-    $("python-lesson-title").textContent = lesson.title;
-  }
-
-  if ($("python-lesson-description")) {
-    $("python-lesson-description").textContent = lesson.description;
-  }
-
-  if ($("python-lesson-example")) {
-    $("python-lesson-example").textContent = lesson.code;
-  }
-}
-
-bind("load-python-lesson", "click", () => {
-  if (selectedPythonLesson < 0) return;
-
-  if ($("python-code")) {
-    $("python-code").value =
-      pythonLessons[selectedPythonLesson].code;
-  }
+  const lesson = pythonLessonData[Number(button.dataset.pythonLesson)];
+  $("python-code").value = lesson.code;
+  $("python-output").textContent = `Loaded: ${lesson.title}\nPress RUN CODE to try it.`;
 });
 
-bind("complete-python-lesson", "click", () => {
-  if (selectedPythonLesson < 0) return;
+// -------------------- BACKEND STATUS --------------------
 
-  if (!data.pythonLessons.includes(selectedPythonLesson)) {
-    data.pythonLessons.push(selectedPythonLesson);
-  }
-
-  saveData();
-  checkAchievementUnlocks();
-  renderPythonLessons();
-  updateDashboard();
-
-  if ($("python-output")) {
-    $("python-output").textContent =
-      "Lesson marked complete. Keep experimenting!";
-  }
-});
-
-/* ==========================================
-   10. PYTHON SANDBOX
-   ========================================== */
-
-function loadPyodideScript() {
-  return new Promise((resolve, reject) => {
-    if (window.loadPyodide) {
-      resolve();
-      return;
-    }
-
-    const existing = document.querySelector(
-      'script[data-pyodide="true"]'
-    );
-
-    if (existing) {
-      existing.addEventListener("load", resolve, { once: true });
-      existing.addEventListener("error", reject, { once: true });
-      return;
-    }
-
-    const script = document.createElement("script");
-
-    script.src =
-      "https://cdn.jsdelivr.net/pyodide/v0.29.3/full/pyodide.js";
-
-    script.dataset.pyodide = "true";
-
-    script.onload = resolve;
-
-    script.onerror = () => {
-      reject(new Error(
-        "Could not load Python. Check your internet connection."
-      ));
-    };
-
-    document.head.appendChild(script);
-  });
-}
-
-async function ensurePython() {
-  if (pyodideInstance) return pyodideInstance;
-
-  if (pyodideLoading) {
-    while (pyodideLoading) {
-      await new Promise(resolve => setTimeout(resolve, 100));
-    }
-
-    if (pyodideInstance) return pyodideInstance;
-  }
-
-  pyodideLoading = true;
-
-  if ($("python-status")) {
-    $("python-status").textContent = "LOADING...";
-  }
-
+async function checkBackend() {
   try {
-    await loadPyodideScript();
-
-    pyodideInstance = await window.loadPyodide();
-
-    if ($("python-status")) {
-      $("python-status").textContent = "PYTHON READY";
-    }
-
-    return pyodideInstance;
-
+    const response = await fetch(`${API_URL}/api/health`);
+    if (!response.ok) throw new Error("Backend unavailable");
+    const result = await response.json();
+    console.log("TypeVers backend:", result.status);
   } catch (error) {
-    if ($("python-status")) {
-      $("python-status").textContent = "LOAD FAILED";
-    }
-
-    throw error;
-
-  } finally {
-    pyodideLoading = false;
+    console.warn("TypeVers backend is not responding yet.", error);
   }
 }
 
-bind("run-python", "click", async () => {
-  const button = $("run-python");
-  if (!button || !$("python-code")) return;
-
-  button.disabled = true;
-
-  if ($("python-output")) {
-    $("python-output").textContent = "Starting Python...";
-  }
-
-  try {
-    const pyodide = await ensurePython();
-    const code = $("python-code").value;
-
-    const wrapped = `
-import sys, io, traceback
-_capture = io.StringIO()
-_old_stdout, _old_stderr = sys.stdout, sys.stderr
-sys.stdout = _capture
-sys.stderr = _capture
-try:
-    exec(compile(${JSON.stringify(code)}, "<typeverse>", "exec"), {})
-except Exception:
-    traceback.print_exc()
-finally:
-    sys.stdout, sys.stderr = _old_stdout, _old_stderr
-_capture.getvalue()
-`;
-
-    const output = await pyodide.runPythonAsync(wrapped);
-
-    data.pythonRuns = (data.pythonRuns || 0) + 1;
-    saveData();
-    checkAchievementUnlocks();
-    updateDashboard();
-
-    if ($("python-output")) {
-      $("python-output").textContent =
-        output || "Program finished without printed output.";
-    }
-
-  } catch (error) {
-    if ($("python-output")) {
-      $("python-output").textContent =
-        "Python error: " + error.message;
-    }
-
-  } finally {
-    button.disabled = false;
-  }
-});
-
-bind("clear-python", "click", () => {
-  if ($("python-code")) $("python-code").value = "";
-
-  if ($("python-output")) {
-    $("python-output").textContent = "Output cleared.";
-  }
-});
-
-/* ==========================================
-   11. STARTUP ANIMATION
-   ========================================== */
-
-function startApp() {
-  const bar = $("loading-bar");
-  const status = $("startup-status");
-
-  if (!bar || !status) {
-    $("app")?.classList.add("ready");
-    return;
-  }
-
-  const stages = [
-    [20, "INITIALIZING SYSTEM..."],
-    [45, "PREPARING YOUR WORKSPACE..."],
-    [70, "LOADING TYPING ACADEMY..."],
-    [90, "RESTORING YOUR PROGRESS..."],
-    [100, "SYSTEM READY."]
-  ];
-
-  let index = 0;
-
-  const stageTimer = setInterval(() => {
-    const [progress, message] = stages[index++];
-
-    bar.style.width = progress + "%";
-    status.textContent = message;
-
-    if (index >= stages.length) {
-      clearInterval(stageTimer);
-
-      setTimeout(() => {
-        $("startup")?.classList.add("finished");
-        $("app")?.classList.add("ready");
-      }, 350);
-    }
-  }, 350);
-}
-
-/* ==========================================
-   12. APPLICATION INITIALIZATION
-   ========================================== */
+// -------------------- STARTUP --------------------
 
 function initializeApp() {
-  updateDashboard();
-  updateDiagnostics();
-  updateAchievements();
-
-  renderLessons();
+  renderDashboard();
+  renderProfile();
   renderPythonLessons();
+  renderAcademy();
+  checkBackend();
 
-  initializeProfile();
-  preparePractice();
+  setTimeout(() => {
+    $("loader").classList.add("hidden");
+    $("app").classList.remove("hidden");
+  }, 1250);
 
-  checkAchievementUnlocks();
-
-  startApp();
+  preparePractice(false);
 }
 
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", initializeApp, {
-    once: true
-  });
-} else {
-  initializeApp();
-}
-
+initializeApp();
